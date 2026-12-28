@@ -42,6 +42,13 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: screens }
+      - name: Attach screenshots to a pre-release
+        if: always()
+        run: |
+          zip -qr screens.zip screens
+          gh release view ui-check >/dev/null 2>&1 || gh release create ui-check --prerelease --title "Emulator screenshots" --notes "Screenshots from automated testing (test data only)." --target "$GITHUB_SHA"
+          gh release upload ui-check screens.zip --clobber
+        env: { GH_TOKEN: "${{ github.token }}" }
 
   release:
     needs: [build, emulator]
