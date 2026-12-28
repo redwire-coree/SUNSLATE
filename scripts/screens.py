@@ -54,7 +54,7 @@ def type_text(text):
 
 def hide_keyboard():
     if b"mInputShown=true" in adb("shell", "dumpsys", "input_method"):
-        adb("shell", "input", "keyevent", "111")
+        adb("shell", "input", "keyevent", "4")  # Back closes the keyboard only
         time.sleep(1)
 
 

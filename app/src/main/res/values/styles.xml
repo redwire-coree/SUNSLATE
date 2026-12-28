@@ -8,6 +8,7 @@
         <item name="android:statusBarColor">@color/bg</item>
         <item name="android:navigationBarColor">@color/card</item>
         <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar" xmlns:tools="http://schemas.android.com/tools" tools:targetApi="27">true</item>
     </style>
     <style name="Sheet" parent="android:Theme.Material.Light.Dialog">
         <item name="android:colorAccent">@color/accent_text</item>
