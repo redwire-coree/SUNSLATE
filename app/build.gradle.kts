@@ -6,8 +6,8 @@ android {
         applicationId = "app.sunslate.planner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.2.0"
     }
     // Test-only key, so that new test builds install over old ones. Never use it for a store release.
     signingConfigs { getByName("debug") { storeFile = rootProject.file("test-signing.keystore") } }

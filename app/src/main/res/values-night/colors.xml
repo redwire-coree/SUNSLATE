@@ -1,11 +1,14 @@
 <resources>
-    <color name="bg">#121110</color>
-    <color name="card">#1D1B18</color>
-    <color name="ink">#F4F1EC</color>
-    <color name="muted">#A49D93</color>
-    <color name="line">#34302A</color>
-    <color name="accent">#F09145</color>
-    <color name="accent_text">#F5A460</color>
-    <color name="on_accent">#2A1606</color>
+    <color name="bg">#12100E</color>
+    <color name="card">#1C1916</color>
+    <color name="raised">#26221D</color>
+    <color name="ink">#F7F1E8</color>
+    <color name="muted">#B0A597</color>
+    <color name="line">#332D26</color>
+    <color name="accent">#F08A38</color>
+    <color name="accent_soft">#3A2716</color>
+    <color name="accent_text">#FFAD6B</color>
+    <color name="on_accent">#241204</color>
     <color name="warn">#FF8A80</color>
+    <color name="scrim">#CC000000</color>
 </resources>

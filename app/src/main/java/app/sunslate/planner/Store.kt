@@ -42,6 +42,7 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
     private val io = Executors.newSingleThreadExecutor()
     private val main = Handler(Looper.getMainLooper())
     var data = Snapshot(); private set
+    var loaded = false; private set
     var onChange: (() -> Unit)? = null
     var onError: ((String) -> Unit)? = null
 
@@ -64,7 +65,12 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
             try {
                 val snap = load()
                 Reminders.sync(app, snap)
-                main.post { data = snap; onChange?.invoke(); error?.let { onError?.invoke(it) }; done() }
+                main.post {
+                    val changed = !loaded || snap != data
+                    data = snap; loaded = true
+                    if (changed) onChange?.invoke()
+                    error?.let { onError?.invoke(it) }; done()
+                }
             } catch (e: Exception) {
                 main.post { onError?.invoke("Your data could not be loaded."); done() }
             }

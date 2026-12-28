@@ -1,23 +1,24 @@
 package app.sunslate.planner
 
+import android.animation.ValueAnimator
 import android.app.DatePickerDialog
+import android.app.Dialog
 import android.app.TimePickerDialog
 import android.content.Context
-import android.graphics.Canvas
+import android.content.res.ColorStateList
 import android.graphics.Paint
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.graphics.drawable.RippleDrawable
-import android.content.res.ColorStateList
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
 import android.widget.*
 import app.sunslate.planner.core.Planner
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
-/** Design tokens and the few components every screen is built from. */
+/** Spacing, radius and the components every screen is built from. */
 class Ui(val c: Context) {
     fun dp(v: Int) = (v * c.resources.displayMetrics.density).toInt()
     fun color(id: Int) = c.getColor(id)
@@ -25,73 +26,129 @@ class Ui(val c: Context) {
     fun clock(m: Int) = Planner.clock(m, h24)
     fun date(d: LocalDate): String = d.format(DateTimeFormatter.ofPattern("EEE, d MMM"))
 
-    fun shape(fill: Int, radius: Int = 18, stroke: Int? = null) = GradientDrawable().apply {
+    fun shape(fill: Int, radius: Int = 20, stroke: Int? = null) = GradientDrawable().apply {
         setColor(fill); cornerRadius = dp(radius).toFloat(); stroke?.let { setStroke(dp(1), it) }
     }
-    private fun ripple(bg: GradientDrawable) =
-        RippleDrawable(ColorStateList.valueOf(color(R.color.line)), bg, bg)
+    fun ripple(bg: GradientDrawable) = RippleDrawable(ColorStateList.valueOf(color(R.color.accent_soft)), bg, bg)
 
     fun column() = LinearLayout(c).apply { orientation = LinearLayout.VERTICAL }
     fun row() = LinearLayout(c).apply { gravity = Gravity.CENTER_VERTICAL }
     fun lp(w: Int = -1, h: Int = -2, weight: Float = 0f, top: Int = 0) =
         LinearLayout.LayoutParams(w, h, weight).apply { topMargin = dp(top) }
 
-    fun text(s: String, size: Float = 15f, color: Int = R.color.ink, bold: Boolean = false) = TextView(c).apply {
-        text = s; textSize = size; setTextColor(color(color))
-        if (bold) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+    fun text(s: String, type: Type = Type.BODY, color: Int = R.color.ink) = TextView(c).apply {
+        text = s; type.apply(this); setTextColor(color(color))
     }
     private fun heading(v: View) { if (android.os.Build.VERSION.SDK_INT >= 28) v.isAccessibilityHeading = true }
-    fun title(s: String) = text(s, 26f, bold = true).apply { heading(this) }
-    fun section(s: String) = text(s, 13f, R.color.muted, true).apply {
-        setPadding(dp(4), dp(20), 0, dp(4)); heading(this)
-    }
-    fun empty(s: String) = text(s, 14f, R.color.muted).apply { setPadding(dp(4), dp(8), dp(4), dp(8)) }
+    fun title(s: String) = text(s, Type.TITLE).apply { heading(this) }
+    fun section(s: String) = text(s, Type.SECTION).apply { setPadding(dp(4), dp(24), 0, dp(4)); heading(this) }
 
-    fun button(label: String, primary: Boolean = false, onClick: () -> Unit) =
-        text(label, 14f, if (primary) R.color.on_accent else R.color.accent_text, true).apply {
-            gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(48)
+    fun button(label: String, onClick: () -> Unit) = text(label, Type.BUTTON, R.color.accent_text).apply {
+        gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(48)
+        setPadding(dp(16), 0, dp(16), 0)
+        background = ripple(shape(color(R.color.accent_soft), 24))
+        isClickable = true; isFocusable = true
+        setOnClickListener { onClick() }
+    }
+
+    fun primary(label: String, onClick: () -> Unit) = SpecularButton(c, label).apply { setOnClickListener { onClick() } }
+
+    fun icon(res: Int, label: String, onClick: () -> Unit) = ImageButton(c).apply {
+        setImageResource(res)
+        imageTintList = ColorStateList.valueOf(color(R.color.ink))
+        background = ripple(shape(color(R.color.card), 24, color(R.color.line)))
+        contentDescription = label
+        tooltipText = label
+        setOnClickListener { onClick() }
+        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
+    }
+
+    /** A single selectable pill. Selection shows as a fill and a tick, not colour alone. */
+    fun chip(label: String, on: Boolean, onClick: () -> Unit) =
+        text(if (on) "✓ $label" else label, Type.SUPPORT, if (on) R.color.on_accent else R.color.ink).apply {
+            gravity = Gravity.CENTER; minHeight = dp(44); minWidth = dp(48)
             setPadding(dp(14), 0, dp(14), 0)
-            background = ripple(shape(color(if (primary) R.color.accent else R.color.card), 14,
-                if (primary) null else color(R.color.line)))
-            isClickable = true; isFocusable = true
+            background = ripple(shape(color(if (on) R.color.accent else R.color.card), 22, if (on) null else color(R.color.line)))
+            isClickable = true; isFocusable = true; isSelected = on
             setOnClickListener { onClick() }
         }
 
+    fun chips(options: List<String>, selected: Int, onPick: (Int) -> Unit = {}): Pair<View, () -> Int> {
+        var value = selected
+        val row = row()
+        fun draw() {
+            row.removeAllViews()
+            options.forEachIndexed { i, o ->
+                row.addView(chip(o, i == value) { value = i; draw(); onPick(i) }, lp(-2, -2).apply { marginEnd = dp(8) })
+            }
+        }
+        draw()
+        return HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(row) } to { value }
+    }
+
+    fun card() = column().apply {
+        background = shape(color(R.color.card), 24, color(R.color.line))
+        setPadding(dp(18), dp(16), dp(18), dp(16))
+    }
+
     /** A card row: optional check circle, title, detail line. */
     fun item(title: String, detail: String, checked: Boolean? = null, onCheck: () -> Unit = {},
-             highlight: Boolean = false, onClick: () -> Unit) = row().apply {
-        background = ripple(shape(color(R.color.card), 16, color(if (highlight) R.color.accent else R.color.line)))
-        setPadding(dp(8), dp(8), dp(14), dp(8))
-        minimumHeight = dp(60)
-        if (checked != null) addView(text(if (checked) "●" else "○", 26f, R.color.accent_text).apply {
-            gravity = Gravity.CENTER
-            contentDescription = if (checked) "Completed: $title. Undo" else "Mark complete: $title"
+             highlight: Boolean = false, animateCheck: Boolean = false, onClick: () -> Unit) = row().apply {
+        background = ripple(shape(color(R.color.card), 20, color(if (highlight) R.color.accent else R.color.line)))
+        setPadding(dp(8), dp(10), dp(16), dp(10))
+        minimumHeight = dp(64)
+        if (checked != null) addView(CheckCircle(c, checked, animateCheck).apply {
+            contentDescription = if (checked) "Completed: $title. Tap to undo" else "Mark complete: $title"
             setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); onCheck() }
-        }, lp(dp(48), dp(48))) else setPadding(dp(16), dp(8), dp(14), dp(8))
+        }, lp(dp(48), dp(48))) else setPadding(dp(18), dp(10), dp(16), dp(10))
         addView(column().apply {
-            addView(text(title, 16f, if (checked == true) R.color.muted else R.color.ink).apply {
+            addView(text(title, Type.STRONG, if (checked == true) R.color.muted else R.color.ink).apply {
                 if (checked == true) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
             })
-            if (detail.isNotEmpty()) addView(text(detail, 12f, R.color.muted))
+            if (detail.isNotEmpty()) addView(text(detail, Type.LABEL, if (highlight) R.color.accent_text else R.color.muted))
         }, lp(0, -2, 1f).apply { leftMargin = dp(4) })
         isClickable = true; isFocusable = true
         setOnClickListener { onClick() }
         layoutParams = lp(top = 8)
     }
 
+    /** Empty state: says what goes here and offers the one action that fills it. */
+    fun empty(title: String, hint: String, action: String? = null, onAction: () -> Unit = {}) = card().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(text(title, Type.SECTION).apply { gravity = Gravity.CENTER })
+        addView(text(hint, Type.SUPPORT, R.color.muted).apply { gravity = Gravity.CENTER }, lp(top = 4))
+        if (action != null) addView(button(action, onAction), lp(-2, -2, top = 12))
+        layoutParams = lp(top = 8)
+    }
+
+    /** A number that counts from its previous value. It does nothing when the value is unchanged. */
+    fun count(from: Int, to: Int, suffix: String = "", type: Type = Type.NUMBER) = text("$to$suffix", type).apply {
+        contentDescription = "$to$suffix"
+        if (from != to && Motion.on) {
+            text = "$from$suffix"
+            val a = ValueAnimator.ofInt(from, to).apply {
+                duration = 600; interpolator = Motion.enter
+                addUpdateListener { this@apply.text = "${it.animatedValue}$suffix" }
+            }
+            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                override fun onViewAttachedToWindow(v: View) = a.start()
+                override fun onViewDetachedFromWindow(v: View) = a.cancel()
+            })
+        }
+    }
+
     fun input(hint: String, value: String = "", lines: Int = 1) = EditText(c).apply {
         this.hint = hint; setText(value)
+        Type.BODY.apply(this)
+        setTextColor(color(R.color.ink)); setHintTextColor(color(R.color.muted))
+        background = shape(color(R.color.card), 16, color(R.color.line))
+        setPadding(dp(16), dp(14), dp(16), dp(14))
         inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES or
             if (lines > 1) android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE else 0
         if (lines > 1) { minLines = lines; gravity = Gravity.TOP }
     }
 
-    fun spinner(options: List<String>, selected: Int) = Spinner(c).apply {
-        adapter = ArrayAdapter(c, android.R.layout.simple_spinner_dropdown_item, options)
-        setSelection(selected); minimumHeight = dp(48)
-    }
-
-    fun check(label: String, on: Boolean) = CheckBox(c).apply { text = label; isChecked = on; minHeight = dp(48) }
+    fun toggle(label: String, on: Boolean) = Switch(c).apply { text = label; Type.BODY.apply(this); isChecked = on; minHeight = dp(48) }
 
     /** Picker buttons; long-press clears an optional value. */
     fun dateField(label: String, start: LocalDate?, optional: Boolean): Pair<View, () -> LocalDate?> {
@@ -120,30 +177,29 @@ class Ui(val c: Context) {
         return b to { value }
     }
 
-    fun form(vararg views: View): ScrollView = ScrollView(c).apply {
-        addView(column().apply {
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-            views.forEach { addView(it, lp(top = 8)) }
-        }, ViewGroup.LayoutParams(-1, -2))
-    }
-}
-
-/** Day progress ring; animation honours the system animator scale. */
-class Ring(context: Context, private val done: Int, private val total: Int, private val track: Int, private val fill: Int) : View(context) {
-    private var shown = 0f
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeCap = Paint.Cap.ROUND }
-    private val anim = android.animation.ValueAnimator.ofFloat(0f, if (total == 0) 0f else done / total.toFloat()).apply {
-        duration = 450; addUpdateListener { shown = it.animatedValue as Float; invalidate() }
-    }
-    init { contentDescription = "$done of $total done today" }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); anim.start() }
-    override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
-    override fun onDraw(canvas: Canvas) {
-        val w = resources.displayMetrics.density * 9
-        paint.strokeWidth = w
-        paint.color = track
-        canvas.drawArc(w, w, width - w, height - w, 0f, 360f, false, paint)
-        paint.color = fill
-        if (shown > 0) canvas.drawArc(w, w, width - w, height - w, -90f, 360f * shown, false, paint)
+    /** Bottom sheet used by every editor and chooser. */
+    fun sheet(title: String, fill: (LinearLayout, Dialog) -> Unit): Dialog {
+        val d = Dialog(c, R.style.Sheet)
+        val content = column().apply { setPadding(dp(20), dp(10), dp(20), dp(20)) }
+        content.addView(View(c).apply { background = shape(color(R.color.line), 3) },
+            LinearLayout.LayoutParams(dp(40), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL })
+        content.addView(text(title, Type.TITLE).apply { heading(this) }, lp(top = 12))
+        fill(content, d)
+        d.setContentView(ScrollView(c).apply {
+            background = GradientDrawable().apply {
+                setColor(color(R.color.bg))
+                val r = dp(30).toFloat()
+                cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
+            }
+            addView(content)
+        })
+        d.show()
+        d.window?.apply {
+            setGravity(Gravity.BOTTOM)
+            decorView.setPadding(0, 0, 0, 0)
+            setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+            setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+        }
+        return d
     }
 }
