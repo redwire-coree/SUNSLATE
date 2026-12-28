@@ -363,15 +363,18 @@ class MainActivity : Activity() {
         val earliest = if (day == today) LocalTime.now().let { it.hour * 60 + it.minute } + 5 else 0
         val p = Planner.suggest(day, store.data.tasks, store.data.events, workStart, workEnd, earliest)
         if (p.placed.isEmpty() && p.unfit.isEmpty()) return toast("There are no unscheduled tasks to place.")
-        val lines = p.placed.joinToString("\n") { "${ui.clock(it.start)}  ${it.task.title} (${it.task.duration} min, ${it.reason})" } +
-            if (p.unfit.isEmpty()) "" else "\n\nDoes not fit:\n" + p.unfit.joinToString("\n") { "• " + it.title }
-        val b = AlertDialog.Builder(this).setTitle("Suggested plan")
-            .setMessage(lines + "\n\nExisting commitments are not moved. This is a suggestion, not the only good order.")
-            .setNegativeButton("Cancel", null)
-        if (p.placed.isNotEmpty()) b.setPositiveButton("Apply") { _, _ ->
-            store.saveAll(p.placed.map { it.task.copy(day = day, start = it.start) })
+        ui.sheet("Suggested plan") { sheet, d ->
+            p.placed.forEach {
+                sheet.addView(ui.item(it.task.title, "${ui.clock(it.start)} · ${it.task.duration} min · ${it.reason}") {}, ui.lp(top = 8))
+            }
+            if (p.unfit.isNotEmpty()) sheet.addView(ui.text("Does not fit: " + p.unfit.joinToString { it.title }, Type.SUPPORT, R.color.warn), ui.lp(top = 12))
+            sheet.addView(ui.text("Existing commitments are not moved. This is a suggestion, not the only good order.", Type.SUPPORT, R.color.muted), ui.lp(top = 12))
+            if (p.placed.isNotEmpty()) sheet.addView(ui.primary("Apply plan") {
+                store.saveAll(p.placed.map { it.task.copy(day = day, start = it.start) })
+                d.dismiss()
+            }, ui.lp(top = 16))
+            sheet.addView(ui.button("Cancel") { d.dismiss() }, ui.lp(top = 8))
         }
-        b.show()
     }
 
     private fun calendar() {
@@ -413,10 +416,12 @@ class MainActivity : Activity() {
         if (store.data.habits.isEmpty()) show(ui.empty("Start with one habit", "Something small you want to repeat.", "New habit") { editHabit(null) }, "nohabits", 16)
         store.data.habits.forEach { h ->
             val rate = Streaks.rate(h, today)
-            val card = ui.column()
-            card.addView(habitRow(h, "Best ${Streaks.best(h, today)} · Total ${h.done.size}" +
+            val card = ui.card().apply { setPadding(ui.dp(8), ui.dp(4), ui.dp(8), ui.dp(12)) }
+            val head = habitRow(h, "Best ${Streaks.best(h, today)} · Total ${h.done.size}" +
                 (rate?.let { " · ${it.first * 100 / it.second}% of 30 days" } ?: "") +
-                if (h.scheduledOn(today)) "" else " · Rest day today", today))
+                if (h.scheduledOn(today)) "" else " · Rest day today", today)
+            head.background = null
+            card.addView(head)
             val week = ui.row()
             (6L downTo 0L).forEach { back ->
                 val d = today.minusDays(back)
@@ -469,7 +474,7 @@ class MainActivity : Activity() {
         val chart = ui.card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
         days.zip(counts).forEach { (d, n) ->
             val column = ui.column().apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; contentDescription = "${ui.date(d)}: $n completed" }
-            column.addView(ui.text("$n", Type.LABEL))
+            column.addView(ui.text("$n", Type.LABEL).apply { gravity = Gravity.CENTER })
             val bar = View(this).apply { background = ui.shape(ui.color(if (n == 0) R.color.line else R.color.accent), 8) }
             column.addView(bar, ui.lp(ui.dp(22), ui.dp(8 + 104 * n / max), top = 4))
             column.addView(ui.text(d.format(DateTimeFormatter.ofPattern("EEE")), Type.LABEL, R.color.muted), ui.lp(-2, -2, top = 6))
@@ -644,6 +649,7 @@ class MainActivity : Activity() {
             setMargins(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(96))
         })
         menu = overlay
+        add.visibility = View.INVISIBLE
         shell.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         shell.descendantFocusability = android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS
         root.addView(overlay)
@@ -652,6 +658,7 @@ class MainActivity : Activity() {
     private fun closeMenu() {
         menu?.let { root.removeView(it) }
         menu = null
+        add.visibility = View.VISIBLE
         shell.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
         shell.descendantFocusability = android.view.ViewGroup.FOCUS_AFTER_DESCENDANTS
     }
