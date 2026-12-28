@@ -125,10 +125,11 @@ class Ui(val c: Context) {
     fun count(from: Int, to: Int, suffix: String = "", type: Type = Type.NUMBER) = text("$to$suffix", type).apply {
         contentDescription = "$to$suffix"
         if (from != to && Motion.on) {
+            val label = this
             text = "$from$suffix"
             val a = ValueAnimator.ofInt(from, to).apply {
                 duration = 600; interpolator = Motion.enter
-                addUpdateListener { this@apply.text = "${it.animatedValue}$suffix" }
+                addUpdateListener { label.text = "${it.animatedValue}$suffix" }
             }
             addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
                 override fun onViewAttachedToWindow(v: View) = a.start()
