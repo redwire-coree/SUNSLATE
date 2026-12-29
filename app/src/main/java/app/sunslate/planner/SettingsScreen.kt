@@ -86,7 +86,7 @@ internal fun MainActivity.settings() {
         gravity = Gravity.CENTER_HORIZONTAL
         addView(mark, LinearLayout.LayoutParams(ui.dp(120), ui.dp(112)))
         addView(word, LinearLayout.LayoutParams(-1, ui.dp(46)))
-        addView(ui.text("Tap to watch the sunrise", Type.LABEL, R.color.muted))
+        addView(ui.text("Tap to watch the sunrise", Type.LABEL, R.color.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 14))
         contentDescription = "Sunslate logo"
         isClickable = true; isFocusable = true
         setOnClickListener { mark.play(); word.play() }

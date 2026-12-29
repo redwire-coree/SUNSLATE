@@ -16,8 +16,9 @@ private fun View.px(v: Float) = v * resources.displayMetrics.density
  * The living symbol. The sun rises from behind the horizon, the slate lines draw out and three rays
  * flash. It then breathes a few times and rests, so nothing runs forever unless [looping].
  */
-class LogoMark(c: Context, private val looping: Boolean = false, private val onAccent: Boolean = false) : View(c) {
-    private var rise = 1f
+class LogoMark(c: Context, private val looping: Boolean = false, private val onAccent: Boolean = false,
+               private val auto: Boolean = true) : View(c) {
+    private var rise = if (auto || !Motion.on) 1f else 0f
     private var breath = 0f
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
     private val intro = ValueAnimator.ofFloat(0f, 1f).apply {
@@ -36,7 +37,7 @@ class LogoMark(c: Context, private val looping: Boolean = false, private val onA
         if (looping) idle.start() else { intro.start(); idle.startDelay = 900; idle.start() }
     }
 
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); play() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (auto) play() }
     override fun onDetachedFromWindow() { intro.cancel(); idle.cancel(); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
@@ -83,8 +84,9 @@ class LogoMark(c: Context, private val looping: Boolean = false, private val onA
 }
 
 /** The "sunslate" lettering, written on stroke by stroke. */
-class Wordmark(c: Context, private val delay: Long = 0, private val centered: Boolean = false) : View(c) {
-    private var progress = 1f
+class Wordmark(c: Context, private val delay: Long = 0, private val centered: Boolean = false,
+               private val auto: Boolean = true) : View(c) {
+    private var progress = if (auto || !Motion.on) 1f else 0f
     private val letters = LogoPaths.letters()
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE; strokeWidth = 7f; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND
@@ -96,7 +98,7 @@ class Wordmark(c: Context, private val delay: Long = 0, private val centered: Bo
     init { contentDescription = "Sunslate" }
 
     fun play() { if (Motion.on) { progress = 0f; invalidate(); anim.cancel(); anim.start() } }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); play() }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (auto) play() }
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
@@ -123,24 +125,42 @@ class Wordmark(c: Context, private val delay: Long = 0, private val centered: Bo
 
 /** A short brand moment over the first screen. A tap skips it. */
 class Intro(c: Context) : LinearLayout(c) {
+    private val mark = LogoMark(c, auto = false)
+    private val word = Wordmark(c, 450, centered = true, auto = false)
+    private var started = false
+    private var leaving = false
+
     init {
         orientation = VERTICAL
         gravity = android.view.Gravity.CENTER
         setBackgroundColor(c.getColor(R.color.bg))
-        addView(LogoMark(c), LayoutParams(px(168f).toInt(), px(160f).toInt()))
-        addView(Wordmark(c, 450, centered = true), LayoutParams(px(230f).toInt(), px(60f).toInt()))
+        addView(mark, LayoutParams(px(168f).toInt(), px(160f).toInt()))
+        addView(word, LayoutParams(px(230f).toInt(), px(60f).toInt()))
         isClickable = true
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         setOnClickListener { leave() }
     }
-    private var leaving = false
+
+    /** Called once the system splash is out of the way, so the sunrise is actually seen. */
+    fun start() {
+        if (started) return
+        started = true
+        mark.play(); word.play()
+        postDelayed({ leave() }, 1800)
+    }
+
     private fun leave() {
         if (leaving) return
         leaving = true
         animate().alpha(0f).scaleX(1.08f).scaleY(1.08f).setDuration(320).withLayer()
             .withEndAction { (parent as? FrameLayout)?.removeView(this) }.start()
     }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); postDelayed({ leave() }, 1500) }
+
+    // If no splash exit is reported (older Android, or a launch without one), begin anyway.
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        postDelayed({ start() }, if (android.os.Build.VERSION.SDK_INT >= 31) 1200L else 50L)
+    }
 }
 
 /** The day as a sunrise: the sun climbs as things get done, over two slow waves. */

@@ -98,7 +98,11 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         if (!prefs.getBoolean("onboarded", false)) showOnboarding()
-        if (state == null && Motion.on) root.addView(Intro(this))
+        if (state == null && Motion.on) {
+            val intro = Intro(this)
+            root.addView(intro)
+            if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { splash -> splash.remove(); intro.start() }
+        }
     }
 
     /** The logo lives at the top of every screen; tap it to see the sun rise again. */
