@@ -12,18 +12,47 @@ object Motion {
     const val QUICK = 140L
     const val BASE = 240L
     const val EMPHASIS = 380L
-    const val STAGGER = 36L
+    const val STAGGER = 48L
     val enter = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
     val glide = PathInterpolator(0.4f, 0f, 0.2f, 1f)
     val on: Boolean get() = ValueAnimator.areAnimatorsEnabled()
 
-    /** Short rise and fade. Never blocks input. */
+    val spring = android.view.animation.OvershootInterpolator(1.4f)
+
+    /** Items float up and settle with a little spring. Never blocks input. */
     fun rise(v: View, index: Int = 0) {
         if (!on) return
         v.alpha = 0f
-        v.translationY = 14f * v.resources.displayMetrics.density
-        v.animate().alpha(1f).translationY(0f).setStartDelay(index.coerceAtMost(7) * STAGGER)
-            .setDuration(BASE).setInterpolator(enter).start()
+        v.translationY = 28f * v.resources.displayMetrics.density
+        v.scaleX = 0.96f; v.scaleY = 0.96f
+        v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay(index.coerceAtMost(8) * STAGGER)
+            .setDuration(EMPHASIS + 40).setInterpolator(spring).start()
+    }
+
+    /** Sinks under the finger and springs back. */
+    fun pressable(v: View, down: Float = 0.95f) {
+        if (!on) return
+        fun to(scale: Float, time: Long, curve: android.animation.TimeInterpolator) = android.animation.ObjectAnimator.ofPropertyValuesHolder(v,
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_X, scale),
+            android.animation.PropertyValuesHolder.ofFloat(View.SCALE_Y, scale)).apply { duration = time; interpolator = curve }
+        v.stateListAnimator = android.animation.StateListAnimator().apply {
+            addState(intArrayOf(android.R.attr.state_pressed), to(down, 110, glide))
+            addState(intArrayOf(), to(1f, 320, android.view.animation.OvershootInterpolator(3f)))
+        }
+    }
+
+    /** A gentle float, a few times, then rest. */
+    fun float(v: View) {
+        v.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            var anim: android.animation.ObjectAnimator? = null
+            override fun onViewAttachedToWindow(view: View) {
+                if (!on) return
+                anim = android.animation.ObjectAnimator.ofFloat(view, View.TRANSLATION_Y, 0f, -7f * view.resources.displayMetrics.density).apply {
+                    duration = 1300; repeatCount = 5; repeatMode = ValueAnimator.REVERSE; interpolator = glide; start()
+                }
+            }
+            override fun onViewDetachedFromWindow(view: View) { anim?.cancel() }
+        })
     }
 }
 

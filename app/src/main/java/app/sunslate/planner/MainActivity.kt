@@ -60,7 +60,7 @@ class MainActivity : Activity() {
             month = it.getBoolean("month"); filter = it.getInt("filter"); query = it.getString("query", "")
             onboardStep = it.getInt("step")
         }
-        body = ui.column().apply { setPadding(ui.dp(18), ui.dp(18), ui.dp(18), ui.dp(104)) }
+        body = ui.column().apply { setPadding(ui.dp(20), ui.dp(10), ui.dp(20), ui.dp(120)); clipChildren = false; clipToPadding = false }
         scroll = ScrollView(this).apply { addView(body); isVerticalScrollBarEnabled = false }
         add = ImageButton(this).apply {
             setImageResource(R.drawable.ic_plus)
@@ -80,7 +80,10 @@ class MainActivity : Activity() {
             "Habits" to R.drawable.ic_habits, "Progress" to R.drawable.ic_progress)) { i ->
             if (tab == TABS[i]) scroll.smoothScrollTo(0, 0) else go(TABS[i])
         }
+        val bar = topBar()
+        scroll.setOnScrollChangeListener { _, _, y, _, _ -> bar.elevation = if (y > ui.dp(4)) ui.dp(6).toFloat() else 0f }
         shell = ui.column()
+        shell.addView(bar)
         shell.addView(content, ui.lp(-1, 0, 1f))
         shell.addView(nav)
         root = FrameLayout(this).apply { setBackgroundColor(ui.color(R.color.bg)); addView(shell) }
@@ -95,6 +98,31 @@ class MainActivity : Activity() {
         }
         setContentView(root)
         if (!prefs.getBoolean("onboarded", false)) showOnboarding()
+        if (state == null && Motion.on) root.addView(Intro(this))
+    }
+
+    /** The logo lives at the top of every screen; tap it to see the sun rise again. */
+    private fun topBar(): View {
+        val mark = LogoMark(this)
+        val word = Wordmark(this, 250)
+        val brand = ui.row().apply {
+            minimumHeight = ui.dp(48)
+            addView(mark, LinearLayout.LayoutParams(ui.dp(42), ui.dp(40)))
+            addView(word, ui.lp(0, ui.dp(30), 1f).apply { leftMargin = ui.dp(8); rightMargin = ui.dp(8) })
+            contentDescription = "Sunslate home"
+            setOnClickListener { mark.play(); word.play(); if (tab != "Today") go("Today") else scroll.smoothScrollTo(0, 0) }
+            Motion.pressable(this)
+        }
+        return ui.row().apply {
+            setBackgroundColor(ui.color(R.color.bg))
+            setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(10))
+            addView(brand, ui.lp(0, -2, 1f))
+            listOf(Triple("Tasks", R.drawable.ic_tasks, "All tasks"), Triple("Notes", R.drawable.ic_notes, "Notes"),
+                Triple("Settings", R.drawable.ic_settings, "Settings")).forEach { (screen, icon, label) ->
+                addView(ui.icon(icon, label) { if (tab != screen) go(screen) }
+                    .apply { (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(6) })
+            }
+        }
     }
 
     internal fun showOnboarding() {
@@ -139,10 +167,19 @@ class MainActivity : Activity() {
     /** Switches at once; each screen keeps its own scroll position. */
     internal fun go(next: String) {
         scrolls[tab] = scroll.scrollY
+        // Pages move the way you travelled: right for later tabs and sub-screens, left on the way back.
+        val from = TABS.indexOf(tab).let { if (it < 0) TABS.size else it }
+        val to = TABS.indexOf(next).let { if (it < 0) TABS.size else it }
         tab = next
         seen.clear()
         searching = false
         render(scrolls[next] ?: 0)
+        if (Motion.on) {
+            body.animate().cancel()
+            body.translationX = ui.dp(if (to >= from) 56 else -56).toFloat()
+            body.alpha = 0.2f
+            body.animate().translationX(0f).alpha(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.enter).withLayer().start()
+        }
     }
 
     internal fun render(position: Int = scroll.scrollY) {
@@ -167,6 +204,7 @@ class MainActivity : Activity() {
     }
 
     internal fun loading() {
+        body.addView(LogoMark(this, looping = true), ui.lp(-1, ui.dp(96), top = 24))
         for (i in 0..3) body.addView(View(this).apply {
             background = ui.shape(ui.color(R.color.line), 20); alpha = 0.5f
             contentDescription = "Loading"

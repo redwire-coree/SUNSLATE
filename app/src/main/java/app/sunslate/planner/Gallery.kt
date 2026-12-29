@@ -9,6 +9,8 @@ internal fun MainActivity.gallery() {
         body.addView(ui.section(name))
         views.forEach { body.addView(it, ui.lp(top = 8)) }
     }
+    section("Logo", LogoMark(this).apply { minimumHeight = ui.dp(140); setOnClickListener { play() } },
+        Wordmark(this, centered = true).apply { minimumHeight = ui.dp(56); setOnClickListener { play() } })
     section("Buttons",
         ui.primary("Primary") { notice("Primary tapped") },
         ui.button("Secondary") { notice("Secondary tapped") },

@@ -30,11 +30,10 @@ class Onboarding(
             if (i < 2) dots.addView(View(c).apply { setBackgroundColor(ui.color(if (i < step) R.color.accent else R.color.line)) },
                 ui.lp(0, ui.dp(2), 1f).apply { leftMargin = ui.dp(8); rightMargin = ui.dp(8) })
         }
-        body.addView(ui.art(R.drawable.ic_wordmark).apply {
-            scaleType = ImageView.ScaleType.FIT_START
-            contentDescription = "Sunslate"
-            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
-        }, ui.lp(-1, ui.dp(30)))
+        body.addView(ui.row().apply {
+            addView(LogoMark(c), LinearLayout.LayoutParams(ui.dp(56), ui.dp(54)))
+            addView(Wordmark(c, 300), ui.lp(0, ui.dp(38), 1f).apply { leftMargin = ui.dp(12) })
+        })
         body.addView(dots, ui.lp(top = 18))
 
         val content = ui.column()

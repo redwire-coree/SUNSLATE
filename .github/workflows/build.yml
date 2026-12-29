@@ -1,5 +1,5 @@
 name: Build APK
-on: { push: { branches: [main, v0.3] }, workflow_dispatch: {} }
+on: { push: { branches: [main, v0.4] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   build:
@@ -34,7 +34,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
       - name: Get the previous version for before/after and upgrade testing
-        run: gh release download v0.2.0-build6 -p Sunslate.apk -O before.apk
+        run: gh release download v0.3.0-build8 -p Sunslate.apk -O before.apk
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Enable KVM
         run: |
@@ -66,5 +66,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
-      - run: gh release create "v0.3.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.3.0 (test build ${{ github.run_number }})" --notes "Reliability, brand and component update. Debug-signed test build." --target "$GITHUB_SHA"
+      - run: gh release create "v0.4.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.4.0 (test build ${{ github.run_number }})" --notes "Animated logo, page transitions and livelier screens. Debug-signed test build." --target "$GITHUB_SHA"
         env: { GH_TOKEN: "${{ github.token }}" }

@@ -18,14 +18,8 @@ internal fun MainActivity.today() {
     val hello = when (LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
     val name = prefs.getString("name", "")!!
 
-    val top = ui.row()
-    top.addView(ui.text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), Type.SUPPORT, R.color.muted), ui.lp(0, -2, 1f))
-    listOf(Triple("Tasks", R.drawable.ic_tasks, "All tasks"), Triple("Notes", R.drawable.ic_notes, "Notes"),
-        Triple("Settings", R.drawable.ic_settings, "Settings")).forEach { (screen, icon, label) ->
-        top.addView(ui.icon(icon, label) { go(screen) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(8) })
-    }
-    body.addView(top)
-    body.addView(ui.text(if (name.isEmpty()) hello else "$hello,\n$name", Type.DISPLAY), ui.lp(top = 10))
+    body.addView(ui.text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), Type.SUPPORT, R.color.muted), ui.lp(top = 8))
+    body.addView(ui.text(if (name.isEmpty()) hello else "$hello,\n$name", Type.DISPLAY), ui.lp(top = 4))
 
     val todays = s.tasks.filter { Rules.onDate(it, today) && it.doneOn == null || it.doneOn == today }
     val habits = s.habits.filter { it.scheduledOn(today) }
@@ -38,20 +32,23 @@ internal fun MainActivity.today() {
         val percent = done * 100 / total
         val before = lastNumbers["ring"] ?: 0
         lastNumbers["ring"] = percent
-        val hero = ui.card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        val dial = FrameLayout(this).apply {
+        val sky = SunSky(this, before / 100f, percent / 100f)
+        val hero = FrameLayout(this).apply {
             contentDescription = "$done of $total done today"
-            addView(Ring(this@today, before / 100f, percent / 100f))
-            addView(counted("percent", percent, "%", Type.SECTION).apply { (this as TextView).gravity = Gravity.CENTER },
-                FrameLayout.LayoutParams(-1, -1))
+            minimumHeight = ui.dp(196)
+            addView(sky, FrameLayout.LayoutParams(-1, -1))
+            addView(ui.column().apply {
+                setPadding(ui.dp(24), ui.dp(22), ui.dp(130), ui.dp(48))
+                addView(counted("percent", percent, "%", Type.DISPLAY))
+                addView(ui.text(if (done == total) "All done" else "$done of $total done", Type.SECTION))
+                addView(ui.text(if (done == total) "Enjoy the rest of your day." else "${total - done} to go. One at a time.",
+                    Type.SUPPORT, R.color.muted))
+            })
+            isClickable = true
+            setOnClickListener { sky.splash() }
+            Motion.pressable(this, 0.98f)
         }
-        hero.addView(dial, ui.lp(ui.dp(96), ui.dp(96)))
-        hero.addView(ui.column().apply {
-            addView(ui.text(if (done == total) "All done" else "$done of $total done", Type.SECTION))
-            addView(ui.text(if (done == total) "Enjoy the rest of your day." else "${total - done} to go. One at a time.",
-                Type.SUPPORT, R.color.muted))
-        }, ui.lp(0, -2, 1f).apply { leftMargin = ui.dp(18) })
-        show(hero, "hero", 16)
+        show(hero, "hero", 20)
     }
 
     val now = LocalTime.now().let { it.hour * 60 + it.minute }

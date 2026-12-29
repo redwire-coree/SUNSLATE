@@ -36,7 +36,11 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
         setBackgroundColor(c.getColor(R.color.card))
         items.forEachIndexed { i, (name, icon) ->
             val image = ImageView(c).apply { setImageResource(icon) }
-            val label = TextView(c).apply { text = name; Type.LABEL.apply(this); gravity = Gravity.CENTER; maxLines = 1 }
+            val label = TextView(c).apply {
+                text = name; Type.LABEL.apply(this); gravity = Gravity.CENTER; maxLines = 1
+                val scale = resources.configuration.fontScale
+                if (scale > 1.25f) setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Type.LABEL.size * 1.25f)
+            }
             icons += image; labels += label
             row.addView(LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL
@@ -74,6 +78,10 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
             }
         }
         burst = 0f
+        icons[index].let { icon ->
+            icon.scaleX = 0.6f; icon.scaleY = 0.6f; icon.translationY = px(5f)
+            icon.animate().scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(90).setDuration(420).setInterpolator(Motion.spring).start()
+        }
         run(lead, index.toFloat(), Motion.BASE, 0) { lead = it }
         run(trail, index.toFloat(), Motion.EMPHASIS, 50) { trail = it }
         run(0f, 1f, 460, 120) { burst = it }
@@ -146,7 +154,10 @@ class CheckCircle(c: Context, private val checked: Boolean, animate: Boolean) : 
     } else null
 
     init { isClickable = true; isFocusable = true; anim?.let { progress = 0f } }
-    override fun onAttachedToWindow() { super.onAttachedToWindow(); anim?.start() }
+    override fun onAttachedToWindow() {
+        super.onAttachedToWindow()
+        anim?.let { it.start(); scaleX = 0.5f; scaleY = 0.5f; animate().scaleX(1f).scaleY(1f).setDuration(460).setInterpolator(Motion.spring).start() }
+    }
     override fun onDetachedFromWindow() { anim?.cancel(); super.onDetachedFromWindow() }
     override fun getAccessibilityClassName(): CharSequence = "android.widget.CheckBox"
     override fun onDraw(canvas: Canvas) {

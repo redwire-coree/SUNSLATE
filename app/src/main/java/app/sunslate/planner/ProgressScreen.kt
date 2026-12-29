@@ -63,7 +63,7 @@ internal fun MainActivity.progress() {
         if (seen.add("bar$d") && Motion.on) {
             bar.scaleY = 0f
             bar.pivotY = ui.dp(8 + 104 * n / max).toFloat()
-            bar.animate().scaleY(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.enter).start()
+            bar.animate().scaleY(1f).setStartDelay(120 + days.indexOf(d) * 70L).setDuration(560).setInterpolator(Motion.spring).start()
         }
         chart.addView(column, ui.lp(0, -2, 1f))
     }

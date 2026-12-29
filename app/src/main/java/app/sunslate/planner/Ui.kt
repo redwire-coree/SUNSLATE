@@ -41,7 +41,7 @@ class Ui(val c: Context) {
     }
     private fun heading(v: View) { if (android.os.Build.VERSION.SDK_INT >= 28) v.isAccessibilityHeading = true }
     fun title(s: String) = text(s, Type.TITLE).apply { heading(this) }
-    fun section(s: String) = text(s, Type.SECTION).apply { setPadding(dp(4), dp(24), 0, dp(4)); heading(this) }
+    fun section(s: String) = text(s, Type.SECTION).apply { setPadding(dp(4), dp(34), 0, dp(6)); heading(this) }
 
     fun button(label: String, onClick: () -> Unit) = text(label, Type.BUTTON, R.color.accent_text).apply {
         gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(48)
@@ -49,9 +49,10 @@ class Ui(val c: Context) {
         background = ripple(shape(color(R.color.accent_soft), 24))
         isClickable = true; isFocusable = true
         setOnClickListener { onClick() }
+        Motion.pressable(this)
     }
 
-    fun primary(label: String, onClick: () -> Unit) = SpecularButton(c, label).apply { setOnClickListener { onClick() } }
+    fun primary(label: String, onClick: () -> Unit) = SpecularButton(c, label).apply { setOnClickListener { onClick() }; Motion.pressable(this) }
 
     /** A quiet action that sits under the main ones. */
     fun tertiary(label: String, onClick: () -> Unit) = button(label, onClick).apply { background = ripple(shape(0, 24)) }
@@ -86,6 +87,7 @@ class Ui(val c: Context) {
         contentDescription = label
         tooltipText = label
         setOnClickListener { onClick() }
+        Motion.pressable(this, 0.86f)
         layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
     }
 
@@ -97,6 +99,7 @@ class Ui(val c: Context) {
             background = ripple(shape(color(if (on) R.color.accent else R.color.card), 22, if (on) null else color(R.color.line)))
             isClickable = true; isFocusable = true; isSelected = on
             setOnClickListener { onClick() }
+            Motion.pressable(this, 0.9f)
         }
 
     fun chips(options: List<String>, selected: Int, onPick: (Int) -> Unit = {}): Pair<View, () -> Int> {
@@ -113,20 +116,20 @@ class Ui(val c: Context) {
     }
 
     fun card() = column().apply {
-        background = shape(color(R.color.card), 24, color(R.color.line))
-        setPadding(dp(18), dp(16), dp(18), dp(16))
+        background = shape(color(R.color.card), 28, color(R.color.line))
+        setPadding(dp(22), dp(20), dp(22), dp(20))
     }
 
     /** A card row: optional check circle, title, detail line. */
     fun item(title: String, detail: String, checked: Boolean? = null, onCheck: () -> Unit = {},
              highlight: Boolean = false, animateCheck: Boolean = false, onClick: () -> Unit) = row().apply {
-        background = ripple(shape(color(R.color.card), 20, color(if (highlight) R.color.accent else R.color.line)))
-        setPadding(dp(8), dp(10), dp(16), dp(10))
-        minimumHeight = dp(64)
+        background = ripple(shape(color(R.color.card), 24, color(if (highlight) R.color.accent else R.color.line)))
+        setPadding(dp(10), dp(15), dp(18), dp(15))
+        minimumHeight = dp(76)
         if (checked != null) addView(CheckCircle(c, checked, animateCheck).apply {
             contentDescription = if (checked) "Completed: $title. Tap to undo" else "Mark complete: $title"
-            setOnClickListener { Feedback.tap(this); onCheck() }
-        }, lp(dp(48), dp(48))) else setPadding(dp(18), dp(10), dp(16), dp(10))
+            setOnClickListener { Feedback.tap(this); if (!checked) Burst.from(this); onCheck() }
+        }, lp(dp(48), dp(48))) else setPadding(dp(20), dp(15), dp(18), dp(15))
         addView(column().apply {
             addView(text(title, Type.STRONG, if (checked == true) R.color.muted else R.color.ink).apply {
                 if (checked == true) paintFlags = paintFlags or Paint.STRIKE_THRU_TEXT_FLAG
@@ -135,13 +138,15 @@ class Ui(val c: Context) {
         }, lp(0, -2, 1f).apply { leftMargin = dp(4) })
         isClickable = true; isFocusable = true
         setOnClickListener { onClick() }
-        layoutParams = lp(top = 8)
+        Motion.pressable(this, 0.975f)
+        layoutParams = lp(top = 12)
     }
 
     /** Empty state: a picture, what goes here, and the one action that fills it. */
     fun empty(title: String, hint: String, art: Int? = null, action: String? = null, onAction: () -> Unit = {}) = card().apply {
         gravity = Gravity.CENTER_HORIZONTAL
-        if (art != null) addView(art(art), LinearLayout.LayoutParams(dp(150), dp(105)).apply { bottomMargin = dp(8) })
+        setPadding(dp(22), dp(30), dp(22), dp(30))
+        if (art != null) addView(art(art).also { Motion.float(it) }, LinearLayout.LayoutParams(dp(176), dp(124)).apply { bottomMargin = dp(18) })
         addView(text(title, Type.SECTION).apply { gravity = Gravity.CENTER })
         addView(text(hint, Type.SUPPORT, R.color.muted).apply { gravity = Gravity.CENTER }, lp(top = 4))
         if (action != null) addView(button(action, onAction), lp(-2, -2, top = 12))
@@ -220,7 +225,10 @@ class Ui(val c: Context) {
         val content = column().apply { setPadding(dp(20), dp(10), dp(20), dp(20)) }
         content.addView(View(c).apply { background = shape(color(R.color.line), 3) },
             LinearLayout.LayoutParams(dp(40), dp(5)).apply { gravity = Gravity.CENTER_HORIZONTAL })
-        content.addView(text(title, Type.TITLE).apply { heading(this) }, lp(top = 12))
+        content.addView(row().apply {
+            addView(LogoMark(c), LinearLayout.LayoutParams(dp(40), dp(38)).apply { marginEnd = dp(12) })
+            addView(text(title, Type.TITLE).apply { heading(this) }, lp(0, -2, 1f))
+        }, lp(top = 16))
         fill(content, d)
         d.setContentView(ScrollView(c).apply {
             background = GradientDrawable().apply {
@@ -231,6 +239,7 @@ class Ui(val c: Context) {
             addView(content)
         })
         d.show()
+        for (i in 1 until content.childCount) Motion.rise(content.getChildAt(i), i - 1)
         d.window?.apply {
             setGravity(Gravity.BOTTOM)
             decorView.setPadding(0, 0, 0, 0)

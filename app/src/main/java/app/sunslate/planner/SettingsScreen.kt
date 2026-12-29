@@ -80,7 +80,18 @@ internal fun MainActivity.settings() {
         }
     })
     body.addView(ui.item("Component gallery", "Every control, state and picture in the app") { go("Gallery") })
-    body.addView(ui.art(R.drawable.ic_wordmark), ui.lp(-1, ui.dp(32), top = 24))
+    val mark = LogoMark(this)
+    val word = Wordmark(this, 400, centered = true)
+    body.addView(ui.card().apply {
+        gravity = Gravity.CENTER_HORIZONTAL
+        addView(mark, LinearLayout.LayoutParams(ui.dp(120), ui.dp(112)))
+        addView(word, LinearLayout.LayoutParams(-1, ui.dp(46)))
+        addView(ui.text("Tap to watch the sunrise", Type.LABEL, R.color.muted))
+        contentDescription = "Sunslate logo"
+        isClickable = true; isFocusable = true
+        setOnClickListener { mark.play(); word.play() }
+        Motion.pressable(this, 0.97f)
+    }, ui.lp(top = 24))
     body.addView(ui.text("Version ${packageManager.getPackageInfo(packageName, 0).versionName} · No account, no tracking, no network access. " +
         "Your phone's own backup service may copy app data.", Type.SUPPORT, R.color.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 8))
 }
