@@ -118,32 +118,15 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
     fun saveAll(ts: List<Task>) = write { db -> ts.forEach { put(db, it) } }
     fun delete(table: String, id: String) = write { it.delete(table, "id=?", arrayOf(id)) }
 
-    /** Completing a repeating task creates its next occurrence exactly once; undo removes it again. */
+    /** The rules live in [Completion]; this only applies the change inside one transaction. */
     fun setDone(id: String, done: Boolean, finished: () -> Unit = {}) = write(finished) { db ->
         val all = load().tasks
         val t = all.find { it.id == id } ?: return@write
-        if (done == (t.doneOn != null)) return@write
-        val today = LocalDate.now()
-        if (done) {
-            var spawned = t.spawnedId
-            if (t.repeat != Repeat.NONE && spawned == null) {
-                var due = t.due
-                var day = t.day ?: if (t.due == null) today else null
-                do {
-                    due = due?.let { Planner.next(it, t.repeat) }
-                    day = day?.let { Planner.next(it, t.repeat) }
-                } while ((day ?: due)?.let { !it.isAfter(today) } == true)
-                spawned = newId()
-                put(db, t.copy(id = spawned, due = due, day = day, doneOn = null, created = today, spawnedId = null))
-            }
-            put(db, t.copy(doneOn = today, spawnedId = spawned))
-        } else {
-            val next = all.find { it.id == t.spawnedId }
-            if (next != null && next.doneOn == null) {
-                db.delete("tasks", "id=?", arrayOf(next.id))
-                put(db, t.copy(doneOn = null, spawnedId = null))
-            } else put(db, t.copy(doneOn = null))
-        }
+        val change = (if (done) Completion.complete(t, LocalDate.now(), ::newId)
+            else Completion.undo(t, all.find { it.id == t.spawnedId })) ?: return@write
+        change.remove?.let { db.delete("tasks", "id=?", arrayOf(it)) }
+        change.add?.let { put(db, it) }
+        put(db, change.task)
     }
 
     fun save(e: Event) = write {
@@ -174,9 +157,12 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
         else db.upsert("notes", id, ContentValues().apply { put("body", body); put("updated", System.currentTimeMillis()) })
     }
 
+    private fun prefs() = app.getSharedPreferences("settings", Context.MODE_PRIVATE)
+
     fun export(done: (String?) -> Unit) = io.execute {
         val json = runCatching {
-            val root = JSONObject().put("app", "sunslate").put("version", 1)
+            val root = JSONObject().put("app", Backup.APP).put("version", Backup.VERSION)
+            root.put("settings", JSONObject(Backup.settings(prefs().all)))
             TABLES.keys.forEach { table ->
                 val arr = JSONArray()
                 rows("SELECT * FROM $table") { c ->
@@ -194,30 +180,47 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
         main.post { done(json) }
     }
 
-    /** Replaces everything. It is one transaction, so a bad file leaves the current data untouched. */
-    fun restore(root: JSONObject, done: (Boolean) -> Unit) = io.execute {
+    /** A backup that has passed every check and is safe to restore. */
+    class Parsed(val tables: Map<String, List<Map<String, Any?>>>, val settings: Map<String, Any>)
+
+    /** Returns the checked backup, or a sentence saying why it cannot be used. Touches no data. */
+    fun parse(text: String): Pair<Parsed?, String?> = runCatching<Pair<Parsed?, String?>> {
+        val root = JSONObject(text)
+        fun map(o: JSONObject) = o.keys().asSequence().associateWith<String, Any?> { k -> o.get(k).takeIf { it != JSONObject.NULL } }
+        val tables = Backup.tableNames.associateWith { name ->
+            root.optJSONArray(name)?.let { a -> List(a.length()) { map(a.getJSONObject(it)) } }
+        }
+        val problem = Backup.problem(root.opt("app"), root.opt("version"), tables)
+        if (problem != null) null to problem
+        else Parsed(tables.mapValues { it.value!! }, root.optJSONObject("settings")?.let { Backup.settings(map(it)) }.orEmpty()) to null
+    }.getOrElse { null to "The file is damaged or is not a Sunslate backup." }
+
+    /** Replaces everything. It is one transaction, so a failure leaves the current data untouched. */
+    fun restore(backup: Parsed, done: (Boolean) -> Unit) = io.execute {
         val ok = runCatching {
             val db = writableDatabase
             db.beginTransaction()
             try {
                 TABLES.keys.reversed().forEach { db.delete(it, null, null) }
                 TABLES.keys.forEach { table ->
-                    val arr = root.getJSONArray(table)
-                    for (i in 0 until arr.length()) {
-                        val o = arr.getJSONObject(i)
+                    backup.tables.getValue(table).forEach { row ->
                         val v = ContentValues()
-                        o.keys().forEach { k ->
-                            require(k.all { it in 'a'..'z' || it == '_' }) // column names come from the file
-                            val key = if (k == "end") "\"end\"" else k
-                            when (val x = o.get(k)) { is Number -> v.put(key, x.toLong()); else -> v.put(key, x.toString()) }
+                        row.forEach { (k, x) ->
+                            val key = if (k == "end") "\"end\"" else k // names were checked against the format
+                            when (x) { null -> Unit; is Number -> v.put(key, x.toLong()); else -> v.put(key, x.toString()) }
                         }
                         db.insertOrThrow(table, null, v)
                     }
                 }
-                load() // rejects out-of-range values before committing
+                load() // a last check before committing
                 db.setTransactionSuccessful()
             } finally { db.endTransaction() }
         }.isSuccess
+        if (ok) prefs().edit().apply {
+            backup.settings.forEach { (k, x) ->
+                when (x) { is Boolean -> putBoolean(k, x); is Int -> putInt(k, x); is String -> putString(k, x) }
+            }
+        }.commit()
         main.post { write({ done(ok) }) }
     }
 }

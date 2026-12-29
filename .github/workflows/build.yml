@@ -1,5 +1,5 @@
 name: Build APK
-on: { push: { branches: [main] }, workflow_dispatch: {} }
+on: { push: { branches: [main, v0.3] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   build:
@@ -13,7 +13,10 @@ jobs:
       - run: scripts/fetch-fonts.sh
       - run: gradle testDebugUnitTest assembleDebug --stacktrace
       - run: gradle lintDebug
-        continue-on-error: true
+      - name: Lint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: lint, path: app/build/reports/lint-results-debug.* }
       - run: cp app/build/outputs/apk/debug/app-debug.apk Sunslate.apk
       - uses: actions/upload-artifact@v4
         with: { name: Sunslate-apk, path: Sunslate.apk }
@@ -23,10 +26,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { gradle-version: 8.14.9 }
+      - run: scripts/fetch-fonts.sh
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
       - name: Get the previous version for before/after and upgrade testing
-        run: gh release download v0.1.0-build1 -p Sunslate.apk -O before.apk
+        run: gh release download v0.2.0-build6 -p Sunslate.apk -O before.apk
         env: { GH_TOKEN: "${{ github.token }}" }
       - name: Enable KVM
         run: |
@@ -38,7 +46,9 @@ jobs:
           api-level: 34
           arch: x86_64
           profile: pixel_6
-          script: python3 scripts/screens.py
+          script: |
+            gradle connectedDebugAndroidTest --stacktrace
+            python3 scripts/screens.py
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: screens, path: screens }
@@ -51,10 +61,10 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
 
   release:
-    needs: [build, emulator]
+    needs: [build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
-      - run: gh release create "v0.2.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.2.0 (test build ${{ github.run_number }})" --notes "New design. Debug-signed test build." --target "$GITHUB_SHA"
+      - run: gh release create "v0.3.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.3.0 (test build ${{ github.run_number }})" --notes "Reliability, brand and component update. Debug-signed test build." --target "$GITHUB_SHA"
         env: { GH_TOKEN: "${{ github.token }}" }

@@ -53,6 +53,32 @@ class Ui(val c: Context) {
 
     fun primary(label: String, onClick: () -> Unit) = SpecularButton(c, label).apply { setOnClickListener { onClick() } }
 
+    /** A quiet action that sits under the main ones. */
+    fun tertiary(label: String, onClick: () -> Unit) = button(label, onClick).apply { background = ripple(shape(0, 24)) }
+
+    /** For actions that remove or replace data. */
+    fun destructive(label: String, onClick: () -> Unit) = button(label, onClick).apply {
+        setTextColor(color(R.color.warn))
+        background = ripple(shape(color(R.color.card), 24, color(R.color.warn)))
+    }
+
+    fun disable(v: View) { v.isEnabled = false; v.alpha = 0.45f }
+
+    /** Shows that an action is running and stops a second tap. */
+    fun busy(button: TextView, label: String = "Working…") { button.text = label; disable(button) }
+
+    fun error() = text("", Type.SUPPORT, R.color.warn).apply {
+        visibility = View.GONE
+        accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_ASSERTIVE
+    }
+
+    fun flow(views: List<View>) = FlowLayout(c).apply { views.forEach { addView(it, ViewGroup.LayoutParams(-2, -2)) } }
+
+    fun art(res: Int) = ImageView(c).apply {
+        setImageResource(res)
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO // decoration; the text says it
+    }
+
     fun icon(res: Int, label: String, onClick: () -> Unit) = ImageButton(c).apply {
         setImageResource(res)
         imageTintList = ColorStateList.valueOf(color(R.color.ink))
@@ -75,15 +101,15 @@ class Ui(val c: Context) {
 
     fun chips(options: List<String>, selected: Int, onPick: (Int) -> Unit = {}): Pair<View, () -> Int> {
         var value = selected
-        val row = row()
+        val flow = FlowLayout(c)
         fun draw() {
-            row.removeAllViews()
+            flow.removeAllViews()
             options.forEachIndexed { i, o ->
-                row.addView(chip(o, i == value) { value = i; draw(); onPick(i) }, lp(-2, -2).apply { marginEnd = dp(8) })
+                flow.addView(chip(o, i == value) { value = i; draw(); onPick(i) }, ViewGroup.LayoutParams(-2, -2))
             }
         }
         draw()
-        return HorizontalScrollView(c).apply { isHorizontalScrollBarEnabled = false; addView(row) } to { value }
+        return flow to { value }
     }
 
     fun card() = column().apply {
@@ -99,7 +125,7 @@ class Ui(val c: Context) {
         minimumHeight = dp(64)
         if (checked != null) addView(CheckCircle(c, checked, animateCheck).apply {
             contentDescription = if (checked) "Completed: $title. Tap to undo" else "Mark complete: $title"
-            setOnClickListener { performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY); onCheck() }
+            setOnClickListener { Feedback.tap(this); onCheck() }
         }, lp(dp(48), dp(48))) else setPadding(dp(18), dp(10), dp(16), dp(10))
         addView(column().apply {
             addView(text(title, Type.STRONG, if (checked == true) R.color.muted else R.color.ink).apply {
@@ -112,13 +138,23 @@ class Ui(val c: Context) {
         layoutParams = lp(top = 8)
     }
 
-    /** Empty state: says what goes here and offers the one action that fills it. */
-    fun empty(title: String, hint: String, action: String? = null, onAction: () -> Unit = {}) = card().apply {
+    /** Empty state: a picture, what goes here, and the one action that fills it. */
+    fun empty(title: String, hint: String, art: Int? = null, action: String? = null, onAction: () -> Unit = {}) = card().apply {
         gravity = Gravity.CENTER_HORIZONTAL
+        if (art != null) addView(art(art), LinearLayout.LayoutParams(dp(150), dp(105)).apply { bottomMargin = dp(8) })
         addView(text(title, Type.SECTION).apply { gravity = Gravity.CENTER })
         addView(text(hint, Type.SUPPORT, R.color.muted).apply { gravity = Gravity.CENTER }, lp(top = 4))
         if (action != null) addView(button(action, onAction), lp(-2, -2, top = 12))
         layoutParams = lp(top = 8)
+    }
+
+    /** A themed yes/no sheet. [onYes] gets the button so it can show progress, and the sheet to close. */
+    fun confirm(title: String, message: String, yes: String, onYes: (TextView, Dialog) -> Unit) = sheet(title) { sheet, d ->
+        sheet.addView(text(message, Type.BODY, R.color.muted), lp(top = 10))
+        lateinit var action: TextView
+        action = destructive(yes) { onYes(action, d) }
+        sheet.addView(action, lp(top = 18))
+        sheet.addView(button("Cancel") { d.dismiss() }, lp(top = 8))
     }
 
     /** A number that counts from its previous value. It does nothing when the value is unchanged. */
