@@ -61,8 +61,7 @@ jobs:
         env: { GH_TOKEN: "${{ github.token }}" }
 
   release:
-    needs: [build, emulator]
-    if: github.ref == 'refs/heads/main'
+    needs: [build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
