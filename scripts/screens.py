@@ -125,6 +125,9 @@ shot("04-today")
 
 # Fresh install: onboarding, empty states and a short recording.
 adb("shell", "pm", "clear", PKG)
+# The emulator action switches animations off; turn them on so the motion is run and filmed.
+for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+    setting("global", key, "1")
 recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "170", "--bit-rate", "4000000", "/sdcard/flow.mp4"])
 time.sleep(1)
 launch()
