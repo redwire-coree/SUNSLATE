@@ -97,7 +97,7 @@ object Planner {
      */
     fun suggest(
         day: LocalDate, tasks: List<Task>, events: List<Event>,
-        workStart: Int, workEnd: Int, earliest: Int = 0, buffer: Int = 10,
+        workStart: Int, workEnd: Int, earliest: Int = 0, buffer: Int = 10, today: LocalDate = day,
     ): Plan {
         val taken = busy(day, tasks, events).toMutableList()
         val candidates = tasks
@@ -112,7 +112,7 @@ object Planner {
                 if (s.end + buffer > at) at = roundUp(s.end + buffer)
             }
             if (at + t.duration <= workEnd) {
-                placed += Proposal(t, at, reason(t, day))
+                placed += Proposal(t, at, reason(t, day, today))
                 taken += Slot(at, at + t.duration)
             } else unfit += t
         }
@@ -121,8 +121,9 @@ object Planner {
 
     private fun roundUp(m: Int) = (m + 4) / 5 * 5
 
-    private fun reason(t: Task, day: LocalDate) = when {
-        t.due != null && t.due.isBefore(day) -> "overdue"
+    private fun reason(t: Task, day: LocalDate, today: LocalDate) = when {
+        Rules.overdue(t, today) -> "overdue"
+        t.due != null && t.due.isBefore(day) -> "deadline is before this day"
         t.due == day -> "due that day"
         t.due != null -> "due " + t.due
         t.priority >= 3 -> "high priority"

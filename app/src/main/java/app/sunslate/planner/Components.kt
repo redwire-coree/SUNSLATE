@@ -6,7 +6,7 @@ import android.content.res.ColorStateList
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
-import android.view.HapticFeedbackConstants
+import android.view.ViewGroup
 import android.view.MotionEvent
 import android.view.View
 import android.widget.*
@@ -46,7 +46,7 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
                 contentDescription = name
                 addView(image, px(24f).toInt(), px(24f).toInt())
                 addView(label)
-                setOnClickListener { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onPick(i) }
+                setOnClickListener { Feedback.tap(this); onPick(i) }
                 setOnFocusChangeListener { v, has -> v.alpha = if (has) 0.7f else 1f }
             }, LinearLayout.LayoutParams(0, -2, 1f))
         }
@@ -79,11 +79,13 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
         run(0f, 1f, 460, 120) { burst = it }
     }
 
+    private fun tail() = trail.coerceIn(lead - 1f, lead + 1f)
+
     private fun tint() {
         val muted = context.getColor(R.color.muted)
         val active = context.getColor(R.color.on_accent)
-        val low = min(lead, trail)
-        val high = max(lead, trail)
+        val low = min(lead, tail())
+        val high = max(lead, tail())
         icons.indices.forEach { i ->
             val cover = if (selected < 0) 0f else (1f - max(0f, max(low - i, i - high)) * 1.6f).coerceIn(0f, 1f)
             val color = android.animation.ArgbEvaluator().evaluate(cover, muted, active) as Int
@@ -99,15 +101,15 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
         val h = height - px(14f)
         val top = px(7f)
         fun center(p: Float) = slot * (p + 0.5f)
-        val a = center(min(lead, trail))
-        val b = center(max(lead, trail))
-        val stretch = min(1f, abs(lead - trail))
+        val a = center(min(lead, tail()))
+        val b = center(max(lead, tail()))
+        val stretch = min(1f, abs(lead - tail()))
         val shrink = px(9f) * stretch
         val radius = h / 2
         fun blob(x: Float, inset: Float) =
             canvas.drawRoundRect(x - w / 2 + inset, top + inset / 2, x + w / 2 - inset, top + h - inset / 2, radius, radius, paint)
         blob(center(lead), 0f)
-        blob(center(trail), shrink)
+        blob(center(tail()), shrink)
         if (stretch > 0.01f) {
             val mid = (a + b) / 2
             val pinch = h * 0.55f * stretch
@@ -242,7 +244,10 @@ class SpecularButton(c: Context, label: String) : TextView(c) {
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (Motion.on) anim.start() }
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
+    override fun setEnabled(enabled: Boolean) { super.setEnabled(enabled); alpha = if (enabled) 1f else 0.45f }
+
     override fun onTouchEvent(e: MotionEvent): Boolean {
+        if (!isEnabled) return super.onTouchEvent(e)
         if (e.actionMasked == MotionEvent.ACTION_DOWN) { alpha = 0.85f; if (Motion.on) anim.start() }
         if (e.actionMasked == MotionEvent.ACTION_UP || e.actionMasked == MotionEvent.ACTION_CANCEL) alpha = 1f
         return super.onTouchEvent(e)
@@ -254,5 +259,39 @@ class SpecularButton(c: Context, label: String) : TextView(c) {
             intArrayOf(0x33FFFFFF, 0xF2FFFFFF.toInt(), 0x33FFFFFF), null, Shader.TileMode.CLAMP)
         val i = edge.strokeWidth
         canvas.drawRoundRect(i, i, width - i, height - i, height / 2f, height / 2f, edge)
+    }
+}
+
+/** Lays children out in rows and wraps to the next one, so choices are never cut off. */
+class FlowLayout(c: Context) : ViewGroup(c) {
+    private val gap = px(8f).toInt()
+
+    private fun arrange(width: Int, place: (View, Int, Int) -> Unit): Int {
+        var x = 0
+        var y = 0
+        var line = 0
+        for (i in 0 until childCount) {
+            val v = getChildAt(i)
+            if (x > 0 && x + v.measuredWidth > width) { x = 0; y += line + gap; line = 0 }
+            place(v, x, y)
+            x += v.measuredWidth + gap
+            line = max(line, v.measuredHeight)
+        }
+        return y + line
+    }
+
+    override fun onMeasure(widthSpec: Int, heightSpec: Int) {
+        val width = MeasureSpec.getSize(widthSpec)
+        for (i in 0 until childCount) measureChild(getChildAt(i), MeasureSpec.makeMeasureSpec(width, MeasureSpec.AT_MOST),
+            MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED))
+        setMeasuredDimension(width, arrange(width) { _, _, _ -> })
+    }
+
+    override fun onLayout(changed: Boolean, l: Int, t: Int, r: Int, b: Int) {
+        val rtl = layoutDirection == LAYOUT_DIRECTION_RTL
+        arrange(r - l) { v, x, y ->
+            val left = if (rtl) r - l - x - v.measuredWidth else x
+            v.layout(left, y, left + v.measuredWidth, y + v.measuredHeight)
+        }
     }
 }

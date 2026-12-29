@@ -30,7 +30,12 @@ class Onboarding(
             if (i < 2) dots.addView(View(c).apply { setBackgroundColor(ui.color(if (i < step) R.color.accent else R.color.line)) },
                 ui.lp(0, ui.dp(2), 1f).apply { leftMargin = ui.dp(8); rightMargin = ui.dp(8) })
         }
-        body.addView(dots)
+        body.addView(ui.art(R.drawable.ic_wordmark).apply {
+            scaleType = ImageView.ScaleType.FIT_START
+            contentDescription = "Sunslate"
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+        }, ui.lp(-1, ui.dp(30)))
+        body.addView(dots, ui.lp(top = 18))
 
         val content = ui.column()
         when (step) {
@@ -52,7 +57,7 @@ class Onboarding(
                 listOf(
                     "+ adds anything" to "Tasks, events, habits and notes.",
                     "Plan shows your day" to "Ask for a suggested schedule. Nothing moves until you approve.",
-                    "Your data stays here" to "Export a backup from Settings whenever you like.",
+                    "No account needed" to "Export a backup from Settings whenever you like.",
                 ).forEach { (head, detail) ->
                     content.addView(ui.card().apply {
                         addView(ui.text(head, Type.SECTION))
