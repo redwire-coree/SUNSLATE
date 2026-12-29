@@ -26,3 +26,12 @@ dashboard customisation; drag to move or resize blocks or to dismiss sheets.
 - Screens are rebuilt on each change and do not use RecyclerView; very large datasets have not been profiled.
 - Storage uses SQLite directly rather than Room. There are no UI or database instrumentation tests.
 - The APK is debug-signed with a test key: fine for trying it out, not for the Play Store.
+
+## 0.3.0
+- One definition of late: Overdue (deadline passed) or Reschedule (planned day passed).
+- Backups are checked fully before restoring and now include settings; version 1 files still restore.
+- New logo lettering, launcher and splash art, empty-state illustrations and a component gallery.
+- One message bar, wrapping choices, themed confirmations, optional sound, vibration setting.
+- Database tests on an emulator; lint must pass.
+
+See [components](docs/components.md) and [brand assets](docs/brand-assets/README.md).
