@@ -36,6 +36,14 @@ def find(label):
 def tap(label, required=True):
     for _ in range(4):
         at = find(label)
+        for _ in range(3):  # wait for a moving control to settle before tapping it
+            if not at:
+                break
+            time.sleep(0.5)
+            again = find(label)
+            if again == at:
+                break
+            at = again
         if at:
             adb("shell", "input", "tap", str(at[0]), str(at[1]))
             time.sleep(1)
@@ -144,7 +152,7 @@ tap("Today"); tap("Notes"); shot("empty-notes")
 tap("Today"); tap("All tasks"); shot("empty-tasks")
 tap("Back to Today")
 
-tap("Add"); time.sleep(1); shot("05-quick-menu")
+tap("Add"); time.sleep(3); shot("05-quick-menu")
 tap("New task"); tap("What needs doing?"); type_text("Write the weekly report"); hide_keyboard()
 shot("06-new-task")
 tap("More options"); shot("07-task-options")
