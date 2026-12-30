@@ -38,7 +38,11 @@ internal fun MainActivity.habits() {
         card.addView(week, ui.lp(top = 6))
         val streak = ui.row()
         streak.addView(counted("streak" + h.id, Streaks.current(h, today)))
-        streak.addView(ui.text("  day streak", Type.SUPPORT, R.color.muted))
+        streak.addView(ui.text("  day streak", Type.SUPPORT, R.color.muted), ui.lp(0, -2, 1f))
+        rate?.let {
+            val share = it.first.toFloat() / it.second
+            streak.addView(SunRing(this, share, "${(share * 100).toInt()}%", animate = ui.fresh), LinearLayout.LayoutParams(ui.dp(60), ui.dp(60)))
+        }
         card.addView(streak.apply { setPadding(ui.dp(12), 0, 0, 0) }, ui.lp(top = 8))
         show(card, "h" + h.id, 14)
     }

@@ -40,12 +40,16 @@ class Ui(val c: Context) {
     }
     private fun heading(v: View) { if (android.os.Build.VERSION.SDK_INT >= 28) v.isAccessibilityHeading = true }
     fun title(s: String) = text(s, Type.TITLE).apply { heading(this) }
-    fun section(s: String) = text(s, Type.SECTION).apply {
-        setPadding(dp(4), dp(34), 0, dp(6)); heading(this)
-        val mark = c.getDrawable(R.drawable.ic_symbol)!!.apply { setBounds(0, 0, dp(30), dp(30)) }
-        setCompoundDrawablesRelative(mark, null, null, null)
-        compoundDrawablePadding = dp(4)
-        gravity = Gravity.CENTER_VERTICAL
+    /** True on the first draw of a screen, so headings rise once and not on every change. */
+    var fresh = true
+
+    fun section(s: String) = row().apply {
+        setPadding(dp(4), dp(30), 0, dp(4))
+        val mark = LogoMark(c, auto = false)
+        mark.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        if (fresh && Motion.on) mark.postDelayed({ mark.play() }, 250) else mark.rest()
+        addView(mark, LinearLayout.LayoutParams(dp(30), dp(28)).apply { marginEnd = dp(6) })
+        addView(text(s, Type.SECTION).apply { heading(this) })
     }
 
     fun button(label: String, onClick: () -> Unit) = text(label, Type.BUTTON, R.color.accent_text).apply {

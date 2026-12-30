@@ -109,6 +109,7 @@ object Reminders {
     private fun builder(c: Context, channel: String, title: String, text: String) =
         Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat).setColor(c.getColor(R.color.accent))
             .setContentTitle(title).setContentText(text).setAutoCancel(true)
+            .setLargeIcon(android.graphics.drawable.Icon.createWithResource(c, R.mipmap.ic_launcher))
             .setStyle(Notification.BigTextStyle().bigText(text))
             .setContentIntent(PendingIntent.getActivity(c, 0, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE))
 

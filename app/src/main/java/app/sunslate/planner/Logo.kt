@@ -31,6 +31,8 @@ class LogoMark(c: Context, private val looping: Boolean = false, private val onA
         addUpdateListener { breath = it.animatedValue as Float; invalidate() }
     }
 
+    fun rest() { rise = 1f; invalidate() }
+
     fun play() {
         if (!Motion.on) return
         intro.cancel(); idle.cancel()
@@ -97,6 +99,7 @@ class Wordmark(c: Context, private val delay: Long = 0, private val centered: Bo
     }
     init { contentDescription = "Sunslate" }
 
+    fun rest() { progress = 1f; invalidate() }
     fun play() { if (Motion.on) { progress = 0f; invalidate(); anim.cancel(); anim.start() } }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (auto) play() }
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
@@ -174,16 +177,63 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         duration = 1100; interpolator = OvershootInterpolator(0.9f)
         addUpdateListener { level = it.animatedValue as Float; invalidate() }
     }
-    private val drift = ValueAnimator.ofFloat(0f, (Math.PI * 4).toFloat()).apply {
-        duration = 7000; interpolator = DecelerateInterpolator()
+    private val drift = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+        duration = 5000; interpolator = android.view.animation.LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
         addUpdateListener { phase = it.animatedValue as Float; invalidate() }
     }
-    fun splash() { if (Motion.on) { drift.cancel(); drift.start() } }
+    fun splash() { if (Motion.on) { climb.cancel(); climb.start() } }
+    private var travel = 0.2f
+    private val wind = ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 22000; interpolator = android.view.animation.LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
+        addUpdateListener { travel = it.animatedValue as Float }
+    }
+    private val night = java.time.LocalTime.now().hour.let { it >= 18 || it < 6 }
+
+    private fun air(canvas: Canvas, w: Float, h: Float) {
+        paint.style = Paint.Style.FILL
+        if (night) {
+            paint.color = context.getColor(R.color.accent)
+            for (i in 0 until 9) {
+                val x = w * (0.42f + (i * 0.137f) % 0.55f)
+                val y = h * (0.08f + (i * 0.219f) % 0.45f)
+                val glow = 0.5f + 0.5f * sin(phase * 2 + i * 1.7f)
+                paint.alpha = (60 + 170 * glow).toInt()
+                val r = px(1.5f) + px(1.8f) * glow
+                path.reset() // a four-point sparkle
+                path.moveTo(x, y - r * 2); path.quadTo(x, y, x + r * 2, y); path.quadTo(x, y, x, y + r * 2)
+                path.quadTo(x, y, x - r * 2, y); path.quadTo(x, y, x, y - r * 2)
+                canvas.drawPath(path, paint)
+            }
+        }
+        paint.color = context.getColor(R.color.card)
+        for (k in 0..1) {
+            val span = w + px(120f)
+            val x = ((travel + k * 0.55f) % 1f) * span - px(60f)
+            val y = h * (0.16f + k * 0.34f)
+            paint.alpha = if (night) 90 else 190
+            canvas.drawRoundRect(x - px(26f), y, x + px(26f), y + px(13f), px(7f), px(7f), paint)
+            canvas.drawCircle(x - px(7f), y + px(2f), px(9f), paint)
+            canvas.drawCircle(x + px(9f), y + px(3f), px(7f), paint)
+        }
+        if (!night) {
+            paint.color = context.getColor(R.color.accent_text)
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = px(1.6f); paint.alpha = 150
+            for (k in 0..2) {
+                val x = ((travel * 2 + k * 0.06f) % 1f) * (w + px(80f)) - px(40f)
+                val y = h * 0.22f + px(9f) * k + px(3f) * sin(phase + k)
+                val flap = px(3.5f) * sin(phase * 4 + k)
+                canvas.drawLine(x - px(6f), y - flap, x, y, paint)
+                canvas.drawLine(x, y, x + px(6f), y - flap, paint)
+            }
+            paint.style = Paint.Style.FILL
+        }
+        paint.alpha = 255
+    }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        if (Motion.on) { climb.start(); drift.start() } else level = to
+        if (Motion.on) { climb.start(); drift.start(); wind.start() } else level = to
     }
-    override fun onDetachedFromWindow() { climb.cancel(); drift.cancel(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { climb.cancel(); drift.cancel(); wind.cancel(); super.onDetachedFromWindow() }
 
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
@@ -194,6 +244,8 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         paint.style = Paint.Style.FILL
         paint.color = context.getColor(R.color.accent_soft)
         canvas.drawRect(0f, 0f, w, h, paint)
+
+        air(canvas, w, h)
 
         val x = w - px(78f)
         val y = h - px(30f) - (h - px(92f)) * level.coerceIn(0f, 1.05f)
@@ -208,7 +260,7 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         if (to >= 1f) { // a finished day shines
             paint.strokeWidth = px(4f)
             for (k in 0 until 12) {
-                val a = k * Math.PI / 6 + phase / 8
+                val a = k * Math.PI / 6 + phase / 12
                 canvas.drawLine(x + cos(a).toFloat() * (r + px(9f)), y + sin(a).toFloat() * (r + px(9f)),
                     x + cos(a).toFloat() * (r + px(17f)), y + sin(a).toFloat() * (r + px(17f)), paint)
             }
@@ -267,6 +319,16 @@ class Burst(c: Context, private val cx: Float, private val cy: Float) : View(c) 
             val at = IntArray(2)
             v.getLocationInWindow(at)
             root.addView(Burst(v.context, at[0] + v.width / 2f, at[1] + v.height / 2f), android.view.ViewGroup.LayoutParams(-1, -1))
+            val d = v.resources.displayMetrics.density
+            val sun = LogoMark(v.context)
+            sun.importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+            val size = (56 * d).toInt()
+            root.addView(sun, android.view.ViewGroup.LayoutParams(size, size))
+            sun.x = at[0] + v.width / 2f - size / 2f
+            sun.y = at[1] - size / 2f
+            sun.scaleX = 0.4f; sun.scaleY = 0.4f
+            sun.animate().y(sun.y - 80 * d).scaleX(1.3f).scaleY(1.3f).setDuration(650).setInterpolator(Motion.spring)
+                .withEndAction { sun.animate().alpha(0f).translationYBy(-20 * d).setDuration(250).withEndAction { root.removeView(sun) }.start() }.start()
         }
     }
 }

@@ -60,9 +60,18 @@ internal fun MainActivity.today() {
     Digest.next(s.tasks, events, today, minute)?.let { next ->
         show(ui.card().apply {
             background = ui.shape(ui.color(R.color.accent), 28)
-            addView(ui.text("Next up · ${Digest.wait(next.start - minute)}", Type.LABEL, R.color.on_accent))
-            addView(ui.text(next.title, Type.TITLE, R.color.on_accent), ui.lp(top = 4))
-            addView(ui.text(ui.clock(next.start), Type.STRONG, R.color.on_accent))
+            val words = ui.column().apply {
+                addView(ui.text("Next up · ${Digest.wait(next.start - minute)}", Type.LABEL, R.color.on_accent))
+                addView(ui.text(next.title, Type.TITLE, R.color.on_accent), ui.lp(top = 4))
+                addView(ui.text(ui.clock(next.start), Type.STRONG, R.color.on_accent))
+            }
+            val left = next.start - minute
+            addView(ui.row().apply {
+                addView(words, ui.lp(0, -2, 1f))
+                // The ring fills over the last hour before it starts.
+                addView(SunRing(context, ((60 - left) / 60f).coerceIn(0.04f, 1f), if (left < 100) "${left}m" else "${left / 60}h", true, ui.fresh),
+                    LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)))
+            })
         }, "next", 12)
     }
 

@@ -42,6 +42,9 @@ class MainActivity : Activity() {
     internal var order = 0
     internal var searching = false
     private val busyByDay = HashMap<LocalDate, List<Slot>>()
+    private var signature: Signature? = null
+    private lateinit var halo: Halo
+    private lateinit var topMark: LogoMark
     internal var saveOpenNote: (() -> Unit)? = null
     internal val prefs by lazy { getSharedPreferences("settings", MODE_PRIVATE) }
     internal val workStart get() = prefs.getInt("workStart", 9 * 60)
@@ -66,11 +69,13 @@ class MainActivity : Activity() {
             background = ui.ripple(ui.shape(ui.color(R.color.accent), 32))
             elevation = ui.dp(6).toFloat()
             contentDescription = "Add"
-            setOnClickListener { addNew() }
+            setOnClickListener { animate().rotationBy(180f).setDuration(420).setInterpolator(Motion.spring).start(); addNew() }
             Motion.pressable(this, 0.85f)
         }
         content = FrameLayout(this).apply {
             addView(scroll)
+            halo = Halo(this@MainActivity)
+            addView(halo, FrameLayout.LayoutParams(ui.dp(98), ui.dp(98), Gravity.BOTTOM or Gravity.END).apply { setMargins(0, 0, 0, -ui.dp(2)) })
             addView(add, FrameLayout.LayoutParams(ui.dp(62), ui.dp(62), Gravity.BOTTOM or Gravity.END).apply {
                 setMargins(0, 0, ui.dp(18), ui.dp(16))
             })
@@ -80,7 +85,7 @@ class MainActivity : Activity() {
             if (tab == TABS[i]) scroll.smoothScrollTo(0, 0) else go(TABS[i])
         }
         val bar = topBar()
-        scroll.setOnScrollChangeListener { _, _, y, _, _ -> bar.elevation = if (y > ui.dp(4)) ui.dp(6).toFloat() else 0f }
+        scroll.setOnScrollChangeListener { _, _, y, _, _ -> signature?.appear(); bar.elevation = if (y > ui.dp(4)) ui.dp(6).toFloat() else 0f }
         shell = ui.column()
         shell.addView(bar)
         shell.addView(content, ui.lp(-1, 0, 1f))
@@ -107,6 +112,7 @@ class MainActivity : Activity() {
     /** The logo lives at the top of every screen; tap it to see the sun rise again. */
     private fun topBar(): View {
         val mark = LogoMark(this)
+        topMark = mark
         val word = Wordmark(this, 250)
         val brand = ui.row().apply {
             minimumHeight = ui.dp(48)
@@ -181,6 +187,8 @@ class MainActivity : Activity() {
         seen.clear()
         searching = false
         render(scrolls[next] ?: 0)
+        topMark.play()
+        halo.pulse()
         if (Motion.on) {
             body.animate().cancel()
             body.translationX = ui.dp(if (to >= from) 56 else -56).toFloat()
@@ -194,10 +202,19 @@ class MainActivity : Activity() {
         body.removeAllViews()
         busyByDay.clear()
         order = 0
+        signature = null
+        ui.fresh = seen.isEmpty()
         if (!store.loaded) loading() else when (tab) {
             "Plan" -> plan(); "Habits" -> habits()
             "Tasks" -> tasks(); "Notes" -> notes(); "Settings" -> settings(); "Gallery" -> gallery()
             else -> today()
+        }
+        if (store.loaded && tab in TABS) {
+            val line = when (tab) { "Plan" -> "One day at a time."; "Habits" -> "Small steps, every sunrise."; else -> "Make your day feel lighter." }
+            val sign = Signature(this, line)
+            signature = sign
+            body.addView(sign, ui.lp(top = 36))
+            if (!ui.fresh) sign.appear(true) else sign.postDelayed({ sign.appear() }, 500)
         }
         nav.select(TABS.indexOf(tab), true)
         justChecked = null
@@ -316,8 +333,7 @@ class MainActivity : Activity() {
             elevation = ui.dp(8).toFloat()
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
-        bar.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_symbol)
+        bar.addView(LogoMark(this).apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)).apply { marginEnd = ui.dp(8) })
         bar.addView(ui.text(message, Type.STRONG), ui.lp(0, -2, 1f))
