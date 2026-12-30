@@ -54,12 +54,13 @@ open class Sliding(c: Context, private var selected: Int, from: Int = selected) 
     }
 }
 
-class Segmented(c: Context, labels: List<String>, selected: Int, onPick: (Int) -> Unit) : Sliding(c, selected) {
+class Segmented(c: Context, labels: List<String>, selected: Int, from: Int = selected, onPick: (Int) -> Unit) : Sliding(c, selected, from) {
     init {
         background = android.graphics.drawable.GradientDrawable().apply { setColor(c.getColor(R.color.card)); cornerRadius = px(26f) }
         labels.forEachIndexed { i, label ->
             addView(TextView(c).apply {
                 text = label; Type.BUTTON.apply(this); gravity = Gravity.CENTER; minHeight = px(52f).toInt()
+                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
                 isClickable = true; isFocusable = true
                 setOnClickListener { Feedback.tap(this); select(i); onPick(i) }
             }, LayoutParams(0, -2, 1f))

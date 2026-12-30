@@ -66,7 +66,9 @@ object Backup {
     fun settings(raw: Map<String, Any?>): Map<String, Any> {
         val out = linkedMapOf<String, Any>()
         (raw["name"] as? String)?.let { out["name"] = it.take(60) }
-        for (k in listOf("mondayFirst", "onboarded", "sound", "haptics")) (raw[k] as? Boolean)?.let { out[k] = it }
+        for (k in listOf("mondayFirst", "onboarded", "sound", "haptics", "morning", "evening")) (raw[k] as? Boolean)?.let { out[k] = it }
+        for (k in listOf("morningAt", "eveningAt")) whole(raw[k])?.let { if (it in MINUTE) out[k] = it.toInt() }
+        whole(raw["remindEarly"])?.let { if (it in 0L..60L) out["remindEarly"] = it.toInt() }
         val from = whole(raw["workStart"])
         val to = whole(raw["workEnd"])
         if (from != null && to != null && from in MINUTE && to in MINUTE && to > from) {

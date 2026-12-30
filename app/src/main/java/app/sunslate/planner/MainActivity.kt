@@ -51,6 +51,7 @@ class MainActivity : Activity() {
         super.onCreate(state)
         ui = Ui(this)
         Feedback.load(this)
+        Reminders.channels(this)
         store = Store.get(this)
         state?.let {
             tab = it.getString("tab", "Today"); day = LocalDate.ofEpochDay(it.getLong("day"))
@@ -131,6 +132,8 @@ class MainActivity : Activity() {
             shell.visibility = View.VISIBLE
             seen.clear()
             render()
+            store.write() // starts the morning and evening summaries
+            askOnce()
         }
         onboarding = o
         shell.visibility = View.INVISIBLE
@@ -143,6 +146,13 @@ class MainActivity : Activity() {
         store.onError = { notice(it) }
         render()
         store.write()
+        if (prefs.getBoolean("onboarded", false)) askOnce()
+    }
+
+    private fun askOnce() {
+        if (prefs.getBoolean("askedNotifications", false)) return
+        prefs.edit().putBoolean("askedNotifications", true).apply()
+        askForNotifications()
     }
 
     override fun onStop() { store.onChange = null; store.onError = null; super.onStop() }
@@ -276,6 +286,7 @@ class MainActivity : Activity() {
 
     /** A full-screen moment when the last thing for today is finished. */
     internal fun celebrate() {
+        Feedback.allDone(this)
         val layer = ui.column().apply {
             gravity = Gravity.CENTER
             setBackgroundColor(ui.color(R.color.bg))

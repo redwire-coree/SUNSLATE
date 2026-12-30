@@ -63,10 +63,10 @@ enum class Type(val size: Float, val font: Int, val tracking: Float = 0f) {
     SECTION(19f, R.font.display_bold),
     NUMBER(30f, R.font.display_heavy),
     BODY(16f, R.font.ui_regular),
-    STRONG(16f, R.font.ui_medium),
-    SUPPORT(14f, R.font.ui_regular),
+    STRONG(17f, R.font.ui_medium),
+    SUPPORT(14.5f, R.font.ui_regular),
     BUTTON(15f, R.font.ui_semibold),
-    LABEL(12.5f, R.font.ui_medium, 0.01f);
+    LABEL(13f, R.font.ui_medium, 0.01f);
 
     fun apply(t: TextView) {
         t.textSize = size

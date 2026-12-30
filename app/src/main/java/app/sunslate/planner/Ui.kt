@@ -214,7 +214,7 @@ class Ui(val c: Context) {
         return b to { value }
     }
 
-    fun timeField(label: String, start: Int?, optional: Boolean): Pair<View, () -> Int?> {
+    fun timeField(label: String, start: Int?, optional: Boolean, onChange: (Int?) -> Unit = {}): Pair<View, () -> Int?> {
         var value = start
         val pick = button("") {}
         val clear = tertiary("Remove time") {}
@@ -222,8 +222,8 @@ class Ui(val c: Context) {
             pick.text = value?.let { "$label  ${clock(it)}" } ?: "Add ${label.lowercase()}"
             clear.visibility = if (optional && value != null) View.VISIBLE else View.GONE
         }
-        pick.setOnClickListener { pickTime(label, value ?: 9 * 60) { value = it; show() } }
-        clear.setOnClickListener { value = null; show() }
+        pick.setOnClickListener { pickTime(label, value ?: 9 * 60) { value = it; show(); onChange(it) } }
+        clear.setOnClickListener { value = null; show(); onChange(null) }
         show()
         return column().apply { addView(pick, lp()); addView(clear, lp()) } to { value }
     }
@@ -238,15 +238,18 @@ class Ui(val c: Context) {
             addView(LogoMark(c), LinearLayout.LayoutParams(dp(40), dp(38)).apply { marginEnd = dp(12) })
             addView(text(title, Type.TITLE).apply { heading(this) }, lp(0, -2, 1f))
         }, lp(top = 16))
-        fill(content, d)
-        d.setContentView(ScrollView(c).apply {
+        val foot = column().apply { tag = "footer"; setPadding(dp(20), dp(8), dp(20), dp(14)); visibility = View.GONE }
+        val scroller = ScrollView(c).apply { addView(content); isVerticalScrollBarEnabled = false }
+        d.setContentView(column().apply {
             background = GradientDrawable().apply {
                 setColor(color(R.color.bg))
                 val r = dp(30).toFloat()
                 cornerRadii = floatArrayOf(r, r, r, r, 0f, 0f, 0f, 0f)
             }
-            addView(content)
-        })
+            addView(scroller, LinearLayout.LayoutParams(-1, -2).apply { weight = 1f })
+            addView(foot, LinearLayout.LayoutParams(-1, -2))
+        }, ViewGroup.LayoutParams(-1, -2))
+        fill(content, d)
         d.show()
         for (i in 1 until content.childCount) Motion.rise(content.getChildAt(i), i - 1)
         d.window?.apply {

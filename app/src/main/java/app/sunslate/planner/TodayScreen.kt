@@ -52,6 +52,20 @@ internal fun MainActivity.today() {
         show(ui.empty("A free day", "Nothing is planned. Tap + to add something.", R.drawable.art_free, "Add a task") { editTask(null) }, "hero", 16)
     }
 
+    if (s.tasks.any { it.remind && it.doneOn == null } || s.events.any { it.remind }) {
+        if (!getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled())
+            show(ui.item("Reminders are blocked", "Tap to allow notifications", highlight = true) { openNotificationSettings() }, "blocked", 12)
+    }
+    val minute = LocalTime.now().let { it.hour * 60 + it.minute }
+    Digest.next(s.tasks, events, today, minute)?.let { next ->
+        show(ui.card().apply {
+            background = ui.shape(ui.color(R.color.accent), 28)
+            addView(ui.text("Next up · ${Digest.wait(next.start - minute)}", Type.LABEL, R.color.on_accent))
+            addView(ui.text(next.title, Type.TITLE, R.color.on_accent), ui.lp(top = 4))
+            addView(ui.text(ui.clock(next.start), Type.STRONG, R.color.on_accent))
+        }, "next", 12)
+    }
+
     if (late.isNotEmpty()) {
         body.addView(ui.section("Left over"))
         showTasks(late, TaskFilter.LATE)
