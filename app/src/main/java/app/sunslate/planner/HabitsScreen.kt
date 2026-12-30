@@ -39,7 +39,7 @@ internal fun MainActivity.habits() {
         val streak = ui.row()
         streak.addView(counted("streak" + h.id, Streaks.current(h, today)))
         streak.addView(ui.text("  day streak", Type.SUPPORT, R.color.muted))
-        card.addView(streak, ui.lp(top = 4))
+        card.addView(streak.apply { setPadding(ui.dp(12), 0, 0, 0) }, ui.lp(top = 8))
         show(card, "h" + h.id, 14)
     }
     week(today)

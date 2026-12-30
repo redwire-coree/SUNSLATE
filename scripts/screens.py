@@ -94,8 +94,8 @@ def save():
     raise SystemExit("no Save button")
 
 
-def scroll_to(label):
-    for _ in range(8):
+def scroll_to(label, tries=8):
+    for _ in range(tries):
         if find(label):
             return tap(label)
         adb("shell", "input", "swipe", "500", "1700", "500", "700")
@@ -187,7 +187,7 @@ tap("Previous week"); shot("13-past-week")
 tap("Back to today")
 tap("Habits"); tap("Mark complete: Read ten pages"); shot("14-habits")
 tap("Today"); shot("04b-today")
-tap("All tasks"); shot("14b-tasks-filters")
+scroll_to("All tasks"); shot("14b-tasks-filters")
 tap("Back to Today"); tap("Settings"); shot("15-settings")
 scroll_to("Notes"); shot("empty-notes")
 tap("Back to Today"); tap("Settings")
@@ -255,7 +255,7 @@ time.sleep(2)
 restart()
 shot("21-320dp-today")
 tap("Plan"); shot("21-320dp-plan")
-tap("Today"); tap("All tasks"); shot("21-320dp-tasks")
+tap("Today"); scroll_to("All tasks"); shot("21-320dp-tasks")
 tap("Back to Today")
 adb("shell", "wm", "density", "reset")
 time.sleep(2)
@@ -282,7 +282,7 @@ restart()
 shot("22-large-today")
 for name in ("Plan", "Habits", "Today"):
     tap(name)
-tap("All tasks"); shot("22-large-tasks")
+scroll_to("All tasks", 60); shot("22-large-tasks")
 
 log = adb("logcat", "-d").decode(errors="replace")
 open(f"{OUT}/render-times-2000-tasks.txt", "w").write(
