@@ -66,5 +66,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
-      - run: gh release create "v0.5.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.5.0 (test build ${{ github.run_number }})" --notes "Simpler app: three tabs, one add form, new clock, locked past and future tasks. Debug-signed test build." --target "$GITHUB_SHA"
+      - run: gh release create "v0.5.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.5.0 (test build ${{ github.run_number }})" --notes "Simpler app with three tabs, one add form, new clock, locked past and future tasks. Debug-signed test build." --target "$GITHUB_SHA"
         env: { GH_TOKEN: "${{ github.token }}" }
