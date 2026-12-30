@@ -42,6 +42,21 @@ object Digest {
         return if (done == 0) null else Message("Everything is done", listOf("You finished ${count(done, "thing")} today. Rest well."))
     }
 
+    /** Tasks and habits finished on a day. */
+    fun doneOn(tasks: List<Task>, habits: List<Habit>, d: LocalDate) =
+        tasks.count { it.doneOn == d } + habits.count { d in it.done }
+
+    /** Days in a row with something finished; an empty today does not break it yet. */
+    fun streak(tasks: List<Task>, habits: List<Habit>, today: LocalDate): Int {
+        val active = HashSet<LocalDate>()
+        tasks.forEach { t -> t.doneOn?.let { active += it } }
+        habits.forEach { active += it.done }
+        var d = if (today in active) today else today.minusDays(1)
+        var n = 0
+        while (d in active) { n++; d = d.minusDays(1) }
+        return n
+    }
+
     fun next(tasks: List<Task>, events: List<Event>, day: LocalDate, minute: Int): Next? =
         (events.filter { it.occursOn(day) && it.start >= minute }.map { Next(it.title, it.start) } +
             tasks.filter { it.doneOn == null && it.day == day && it.start != null && it.start >= minute }

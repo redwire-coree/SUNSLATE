@@ -12,7 +12,7 @@ object Motion {
     const val QUICK = 140L
     const val BASE = 240L
     const val EMPHASIS = 380L
-    const val STAGGER = 48L
+    const val STAGGER = 30L
     val enter = PathInterpolator(0.2f, 0.8f, 0.2f, 1f)
     val glide = PathInterpolator(0.4f, 0f, 0.2f, 1f)
     val on: Boolean get() = ValueAnimator.areAnimatorsEnabled()
@@ -22,8 +22,8 @@ object Motion {
     /** Items float up and settle with a little spring. Never blocks input. */
     fun rise(v: View, index: Int = 0) {
         if (!on) return
-        v.alpha = 0f
-        v.translationY = 28f * v.resources.displayMetrics.density
+        v.alpha = 0.4f
+        v.translationY = 20f * v.resources.displayMetrics.density
         v.scaleX = 0.96f; v.scaleY = 0.96f
         v.animate().alpha(1f).translationY(0f).scaleX(1f).scaleY(1f).setStartDelay(index.coerceAtMost(8) * STAGGER)
             .setDuration(EMPHASIS + 40).setInterpolator(spring).start()
@@ -58,15 +58,15 @@ object Motion {
 
 /** Type scale: Cabinet Grotesk for display roles, Switzer for everything people read or tap. */
 enum class Type(val size: Float, val font: Int, val tracking: Float = 0f) {
-    DISPLAY(34f, R.font.display_heavy, -0.01f),
-    TITLE(29f, R.font.display_bold, -0.005f),
-    SECTION(19f, R.font.display_bold),
-    NUMBER(30f, R.font.display_heavy),
-    BODY(16f, R.font.ui_regular),
-    STRONG(17f, R.font.ui_medium),
-    SUPPORT(14.5f, R.font.ui_regular),
-    BUTTON(15f, R.font.ui_semibold),
-    LABEL(13f, R.font.ui_medium, 0.01f);
+    DISPLAY(27f, R.font.display_medium),
+    TITLE(21f, R.font.display_medium),
+    SECTION(15f, R.font.ui_medium, 0.01f),
+    NUMBER(24f, R.font.display_medium),
+    BODY(14f, R.font.ui_light, 0.005f),
+    STRONG(14.5f, R.font.ui_regular, 0.005f),
+    SUPPORT(12.5f, R.font.ui_light, 0.01f),
+    BUTTON(13f, R.font.ui_medium, 0.01f),
+    LABEL(11.5f, R.font.ui_regular, 0.02f);
 
     fun apply(t: TextView) {
         t.textSize = size

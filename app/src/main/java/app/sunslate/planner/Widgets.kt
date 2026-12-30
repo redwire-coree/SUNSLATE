@@ -54,13 +54,27 @@ open class Sliding(c: Context, private var selected: Int, from: Int = selected) 
     }
 }
 
+/** One line that gets smaller rather than being cut off. */
+class FitText(c: Context) : TextView(c) {
+    var base = 0f
+    override fun onMeasure(w: Int, h: Int) {
+        val room = MeasureSpec.getSize(w) - px(10f)
+        if (base > 0 && room > 0) {
+            paint.textSize = base
+            val need = paint.measureText(text.toString())
+            paint.textSize = if (need > room) base * room / need else base
+        }
+        super.onMeasure(w, h)
+    }
+}
+
 class Segmented(c: Context, labels: List<String>, selected: Int, from: Int = selected, onPick: (Int) -> Unit) : Sliding(c, selected, from) {
     init {
         background = android.graphics.drawable.GradientDrawable().apply { setColor(c.getColor(R.color.card)); cornerRadius = px(26f) }
         labels.forEachIndexed { i, label ->
-            addView(TextView(c).apply {
-                text = label; Type.BUTTON.apply(this); gravity = Gravity.CENTER; minHeight = px(52f).toInt()
-                maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+            addView(FitText(c).apply {
+                text = label; Type.BUTTON.apply(this); gravity = Gravity.CENTER; minHeight = px(44f).toInt()
+                maxLines = 1; base = textSize
                 isClickable = true; isFocusable = true
                 setOnClickListener { Feedback.tap(this); select(i); onPick(i) }
             }, LayoutParams(0, -2, 1f))

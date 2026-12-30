@@ -22,4 +22,9 @@ class DigestTest {
         assertEquals("B", Digest.next(tasks, emptyList(), today, 600)?.title)
         assertEquals("in 5 h", Digest.wait(300))
     }
+
+    @Test fun streakSurvivesAnEmptyTodayButNotAGap() {
+        val tasks = listOf(1L, 2L, 4L).map { task("T$it").copy(doneOn = today.minusDays(it)) }
+        assertEquals(2, Digest.streak(tasks, emptyList(), today))
+    }
 }

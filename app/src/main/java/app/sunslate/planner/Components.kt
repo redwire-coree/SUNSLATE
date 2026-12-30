@@ -14,11 +14,7 @@ import kotlin.math.*
 
 private fun View.px(v: Float) = v * resources.displayMetrics.density
 
-/**
- * Bottom navigation with a liquid active pill, a native take on the "Gooey Nav" idea.
- * The leading edge of the pill moves first and the trailing edge follows, joined by a pinched neck.
- * Each destination is a real focusable view, so keyboard and screen readers work as usual.
- */
+/** Bottom navigation with a liquid pill: a drop leads, its tail follows, and they merge on arrival. */
 class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (Int) -> Unit) : FrameLayout(c) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = c.getColor(R.color.accent) }
     private val path = Path()
@@ -28,7 +24,7 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
     private var selected = -1
     private var lead = 0f
     private var trail = 0f
-    private var burst = 1f
+    private var settle = 1f
     private val running = mutableListOf<ValueAnimator>()
 
     init {
@@ -38,18 +34,18 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
             val image = ImageView(c).apply { setImageResource(icon) }
             val label = TextView(c).apply {
                 text = name; Type.LABEL.apply(this); gravity = Gravity.CENTER; maxLines = 1
-                val scale = resources.configuration.fontScale
-                if (scale > 1.25f) setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Type.LABEL.size * 1.25f)
+                if (resources.configuration.fontScale > 1.25f) setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, Type.LABEL.size * 1.25f)
             }
             icons += image; labels += label
             row.addView(LinearLayout(c).apply {
                 orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                minimumHeight = px(68f).toInt()
+                gravity = Gravity.CENTER_HORIZONTAL
+                minimumHeight = px(62f).toInt()
+                setPadding(0, px(12f).toInt(), 0, px(6f).toInt())
                 isClickable = true; isFocusable = true
                 contentDescription = name
-                addView(image, px(24f).toInt(), px(24f).toInt())
-                addView(label)
+                addView(image, px(20f).toInt(), px(20f).toInt())
+                addView(label, LinearLayout.LayoutParams(-2, -2).apply { topMargin = px(8f).toInt() })
                 setOnClickListener { Feedback.tap(this); onPick(i) }
                 setOnFocusChangeListener { v, has -> v.alpha = if (has) 0.7f else 1f }
             }, LinearLayout.LayoutParams(0, -2, 1f))
@@ -67,7 +63,7 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
         running.clear()
         for (i in 0 until row.childCount) row.getChildAt(i).isSelected = i == index
         if (index < 0 || from < 0 || !animate || !Motion.on) {
-            lead = index.toFloat(); trail = lead; burst = 1f
+            lead = index.toFloat(); trail = lead; settle = 1f
             tint(); invalidate(); return
         }
         fun run(start: Float, end: Float, time: Long, delay: Long, set: (Float) -> Unit) {
@@ -77,67 +73,55 @@ class GooNav(c: Context, items: List<Pair<String, Int>>, private val onPick: (In
                 start()
             }
         }
-        burst = 0f
+        settle = 0f
         icons[index].let { icon ->
-            icon.scaleX = 0.6f; icon.scaleY = 0.6f; icon.translationY = px(5f)
-            icon.animate().scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(90).setDuration(420).setInterpolator(Motion.spring).start()
+            icon.scaleX = 0.85f; icon.scaleY = 0.85f
+            icon.animate().scaleX(1f).scaleY(1f).setDuration(360).setInterpolator(Motion.spring).start()
         }
-        run(lead, index.toFloat(), Motion.BASE, 0) { lead = it }
-        run(trail, index.toFloat(), Motion.EMPHASIS, 50) { trail = it }
-        run(0f, 1f, 460, 120) { burst = it }
+        run(lead, index.toFloat(), 280, 0) { lead = it }
+        run(trail, index.toFloat(), 340, 70) { trail = it }
+        run(0f, 1f, 260, 360) { settle = it }
     }
 
     private fun tail() = trail.coerceIn(lead - 1f, lead + 1f)
 
     private fun tint() {
         val muted = context.getColor(R.color.muted)
-        val active = context.getColor(R.color.on_accent)
-        val low = min(lead, tail())
-        val high = max(lead, tail())
+        val on = context.getColor(R.color.on_accent)
+        val ink = context.getColor(R.color.ink)
         icons.indices.forEach { i ->
-            val cover = if (selected < 0) 0f else (1f - max(0f, max(low - i, i - high)) * 1.6f).coerceIn(0f, 1f)
-            val color = android.animation.ArgbEvaluator().evaluate(cover, muted, active) as Int
-            icons[i].imageTintList = ColorStateList.valueOf(color)
-            labels[i].setTextColor(color)
+            val cover = if (selected < 0) 0f else (1f - abs(lead - i) * 1.8f).coerceIn(0f, 1f)
+            icons[i].imageTintList = ColorStateList.valueOf(android.animation.ArgbEvaluator().evaluate(cover, muted, on) as Int)
+            labels[i].setTextColor(if (i == selected) ink else muted)
         }
     }
 
     override fun onDraw(canvas: Canvas) {
         if (selected < 0 || icons.isEmpty()) return
         val slot = width / icons.size.toFloat()
-        val w = min(slot - px(10f), px(86f))
-        val h = height - px(14f)
-        val top = px(7f)
-        fun center(p: Float) = slot * (p + 0.5f)
-        val a = center(min(lead, tail()))
-        val b = center(max(lead, tail()))
+        fun center(q: Float) = slot * (q + 0.5f)
         val stretch = min(1f, abs(lead - tail()))
-        val shrink = px(9f) * stretch
-        val radius = h / 2
-        fun blob(x: Float, inset: Float) =
-            canvas.drawRoundRect(x - w / 2 + inset, top + inset / 2, x + w / 2 - inset, top + h - inset / 2, radius, radius, paint)
-        blob(center(lead), 0f)
-        blob(center(tail()), shrink)
-        if (stretch > 0.01f) {
+        val wobble = if (settle < 1f) sin(settle * Math.PI).toFloat() else 0f
+        val w = px(54f) * (1 + 0.1f * wobble)
+        val h = px(30f) * (1 - 0.06f * wobble)
+        val cy = px(22f)
+        fun blob(x: Float, scale: Float) = canvas.drawRoundRect(x - w * scale / 2, cy - h * scale / 2,
+            x + w * scale / 2, cy + h * scale / 2, h / 2, h / 2, paint)
+        val a = center(lead)
+        val b = center(tail())
+        val small = 1f - 0.35f * stretch
+        blob(a, 1f)
+        blob(b, small)
+        if (stretch > 0.02f) { // the neck of liquid between the two drops
             val mid = (a + b) / 2
-            val pinch = h * 0.55f * stretch
+            val waist = h / 2 * (1f - 0.75f * stretch)
             path.reset()
-            path.moveTo(a, top + shrink / 2)
-            path.quadTo(mid, top + pinch, b, top + shrink / 2)
-            path.lineTo(b, top + h - shrink / 2)
-            path.quadTo(mid, top + h - pinch, a, top + h - shrink / 2)
+            path.moveTo(a, cy - h / 2)
+            path.quadTo(mid, cy - waist, b, cy - h * small / 2)
+            path.lineTo(b, cy + h * small / 2)
+            path.quadTo(mid, cy + waist, a, cy + h / 2)
             path.close()
             canvas.drawPath(path, paint)
-        }
-        if (burst > 0f && burst < 1f) { // droplets that split from the pill and fade
-            paint.alpha = (255 * (1 - burst)).toInt()
-            val cx = center(selected.toFloat())
-            for (k in 0 until 6) {
-                val angle = Math.PI / 3 * k + 0.5
-                canvas.drawCircle(cx + cos(angle).toFloat() * (w / 2 + px(10f) * burst),
-                    top + h / 2 + sin(angle).toFloat() * (h / 2 + px(5f) * burst), px(4f) * (1 - burst), paint)
-            }
-            paint.alpha = 255
         }
     }
 

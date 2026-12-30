@@ -52,6 +52,7 @@ internal fun MainActivity.today() {
         show(ui.empty("A free day", "Nothing is planned. Tap + to add something.", R.drawable.art_free, "Add a task") { editTask(null) }, "hero", 16)
     }
 
+    progress(today)
     if (s.tasks.any { it.remind && it.doneOn == null } || s.events.any { it.remind }) {
         if (!getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled())
             show(ui.item("Reminders are blocked", "Tap to allow notifications", highlight = true) { openNotificationSettings() }, "blocked", 12)
@@ -89,4 +90,46 @@ internal fun MainActivity.today() {
         habits.forEach { h -> show(habitRow(h, "Streak ${Streaks.current(h, today)}", today), "h" + h.id) }
     }
     if (s.tasks.isNotEmpty()) body.addView(ui.tertiary("All tasks") { filter = TaskFilter.OPEN.ordinal; go("Tasks") }, ui.lp(top = 20))
+}
+
+/** Proof that the days add up: streak, this week against last, and a bar for each day. */
+private fun MainActivity.progress(today: LocalDate) {
+    val s = store.data
+    val counts = (13L downTo 0L).map { Digest.doneOn(s.tasks, s.habits, today.minusDays(it)) }
+    if (counts.sum() == 0) return
+    val week = counts.takeLast(7)
+    val change = week.sum() - counts.take(7).sum()
+    val card = ui.card()
+    val numbers = ui.row()
+    fun stat(key: String, value: Int, label: String) = numbers.addView(ui.column().apply {
+        addView(counted(key, value))
+        addView(ui.text(label, Type.LABEL, R.color.muted))
+    }, ui.lp(0, -2, 1f))
+    stat("streak", Digest.streak(s.tasks, s.habits, today), "day streak")
+    stat("doneToday", week.last(), "done today")
+    stat("doneWeek", week.sum(), "in 7 days")
+    card.addView(numbers)
+    val bars = ui.row().apply { gravity = Gravity.BOTTOM }
+    val max = maxOf(1, week.max())
+    week.forEachIndexed { i, n ->
+        val d = today.minusDays(6L - i)
+        val column = ui.column().apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; contentDescription = "${ui.date(d)}: $n completed" }
+        val height = ui.dp(6 + 46 * n / max)
+        val bar = View(this).apply { background = ui.shape(ui.color(if (n == 0) R.color.line else if (i == 6) R.color.accent else R.color.accent_soft), 6) }
+        column.addView(bar, ui.lp(ui.dp(14), height))
+        column.addView(ui.text(d.format(DateTimeFormatter.ofPattern("EEEEE")), Type.LABEL, R.color.muted), ui.lp(-2, -2, top = 6))
+        if (seen.add("today-bar$i") && Motion.on) {
+            bar.scaleY = 0f; bar.pivotY = height.toFloat()
+            bar.animate().scaleY(1f).setStartDelay(150 + i * 60L).setDuration(520).setInterpolator(Motion.spring).start()
+        }
+        bars.addView(column, ui.lp(0, -2, 1f))
+    }
+    card.addView(bars, ui.lp(top = 14))
+    val words = when {
+        change > 0 -> "$change more than the week before. You are moving."
+        week.last() == 0 -> "Finish one thing to keep your streak."
+        else -> "Every finished task counts."
+    }
+    card.addView(ui.text(words, Type.SUPPORT, R.color.accent_text), ui.lp(top = 12))
+    show(card, "progress", 12)
 }

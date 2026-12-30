@@ -183,9 +183,8 @@ class MainActivity : Activity() {
         render(scrolls[next] ?: 0)
         if (Motion.on) {
             body.animate().cancel()
-            body.translationX = ui.dp(if (to >= from) 56 else -56).toFloat()
-            body.alpha = 0.2f
-            body.animate().translationX(0f).alpha(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.enter).withLayer().start()
+            body.translationX = ui.dp(if (to >= from) 28 else -28).toFloat()
+            body.animate().translationX(0f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.enter).withLayer().start()
         }
     }
 
@@ -275,7 +274,7 @@ class MainActivity : Activity() {
     private fun toggle(t: Task) {
         val done = t.doneOn == null
         if (done) { justChecked = t.id; Feedback.completed(this) }
-        store.setDone(t.id, done) { if (done) notice("Task completed", "Undo") { store.setDone(t.id, false) } }
+        store.setDone(t.id, done) { if (done) notice("Done · ${Digest.doneOn(store.data.tasks, store.data.habits, LocalDate.now())} finished today", "Undo") { store.setDone(t.id, false) } }
     }
 
     internal fun habitRow(h: Habit, detail: String, today: LocalDate): View =

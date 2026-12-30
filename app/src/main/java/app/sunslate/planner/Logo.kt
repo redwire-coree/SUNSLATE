@@ -174,11 +174,11 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         duration = 1100; interpolator = OvershootInterpolator(0.9f)
         addUpdateListener { level = it.animatedValue as Float; invalidate() }
     }
-    private val drift = ValueAnimator.ofFloat(0f, (Math.PI * 4).toFloat()).apply {
-        duration = 7000; interpolator = DecelerateInterpolator()
+    private val drift = ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+        duration = 5000; interpolator = android.view.animation.LinearInterpolator(); repeatCount = ValueAnimator.INFINITE
         addUpdateListener { phase = it.animatedValue as Float; invalidate() }
     }
-    fun splash() { if (Motion.on) { drift.cancel(); drift.start() } }
+    fun splash() { if (Motion.on) { climb.cancel(); climb.start() } }
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (Motion.on) { climb.start(); drift.start() } else level = to
@@ -208,7 +208,7 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         if (to >= 1f) { // a finished day shines
             paint.strokeWidth = px(4f)
             for (k in 0 until 12) {
-                val a = k * Math.PI / 6 + phase / 8
+                val a = k * Math.PI / 6 + phase / 12
                 canvas.drawLine(x + cos(a).toFloat() * (r + px(9f)), y + sin(a).toFloat() * (r + px(9f)),
                     x + cos(a).toFloat() * (r + px(17f)), y + sin(a).toFloat() * (r + px(17f)), paint)
             }

@@ -57,8 +57,8 @@ private fun MainActivity.editor(start: Int, t: Task?, e: Event?, h: Habit?, bloc
             field?.let { typed = it.text.toString() }
             form.removeAllViews()
             val name = ui.input(listOf("What needs doing?", "What is happening?", "What do you want to repeat?")[kind], typed)
-            name.textSize = 20f
-            name.typeface = resources.getFont(R.font.ui_medium)
+            name.textSize = 16f
+            name.typeface = resources.getFont(R.font.ui_regular)
             field = name
             form.addView(name, ui.lp(top = 14))
             when (kind) {
