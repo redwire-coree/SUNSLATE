@@ -18,10 +18,16 @@ class RulesTest {
     }
     @Test fun filtersUseTheSameDefinitions() {
         val missed = task(day = today.minusDays(1))
-        assertTrue(TaskFilter.RESCHEDULE.matches(missed, today))
-        assertFalse(TaskFilter.OVERDUE.matches(missed, today))
-        assertTrue(TaskFilter.TODAY.matches(task(due = today), today))
+        assertTrue(TaskFilter.LATE.matches(missed, today))
+        assertTrue(TaskFilter.OPEN.matches(missed, today))
         assertTrue(TaskFilter.COMPLETED.matches(task(done = today), today))
+        assertFalse(TaskFilter.LATE.matches(task(day = today), today))
+    }
+    @Test fun tomorrowsWorkCannotBeFinishedToday() {
+        val t = task(day = today.plusDays(1))
+        assertFalse(Rules.canComplete(t, today))
+        assertNull(Completion.complete(t, today) { "x" })
+        assertTrue(Rules.canComplete(task(due = today.plusDays(3)), today)) // a deadline may be met early
     }
 
     private var ids = 0

@@ -1,11 +1,7 @@
 package app.sunslate.planner
 
-import android.app.Dialog
-import android.content.Intent
-import android.os.Build
 import android.view.Gravity
 import android.view.View
-import android.view.WindowManager
 import android.widget.*
 import app.sunslate.planner.core.*
 import java.time.LocalDate
@@ -13,72 +9,57 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 internal fun MainActivity.plan() {
-    header("Plan")
-    val (mode, _) = ui.chips(listOf("Day", "Month"), if (month) 1 else 0) { month = it == 1; seen.clear(); render(0) }
-    body.addView(mode, ui.lp(top = 10))
-    if (month) calendar() else timeline()
-}
-
-internal fun MainActivity.stepper(label: String, previous: () -> Unit, next: () -> Unit, what: String) {
-    val head = ui.row()
-    head.addView(ui.icon(R.drawable.ic_back, "Previous $what") { previous(); seen.clear(); render() })
-    head.addView(ui.text(label, Type.SECTION).apply {
-        gravity = Gravity.CENTER; minHeight = ui.dp(48); contentDescription = "$label. Tap for today"
-        setOnClickListener { day = LocalDate.now(); seen.clear(); render() }
-    }, ui.lp(0, -2, 1f))
-    head.addView(ui.icon(R.drawable.ic_next, "Next $what") { next(); seen.clear(); render() })
-    body.addView(head, ui.lp(top = 12))
-}
-
-internal fun MainActivity.timeline() {
-    stepper(ui.date(day), { day = day.minusDays(1) }, { day = day.plusDays(1) }, "day")
-    val past = day.isBefore(LocalDate.now())
-    val button = ui.primary("Suggest a plan") { suggest() }
-    if (past) button.isEnabled = false
-    show(button, "suggest", 12)
-    if (past) body.addView(ui.text("Plans can be suggested for today or later.", Type.LABEL, R.color.muted), ui.lp(top = 6))
-    val entries = agenda(day)
-    val now = LocalTime.now().let { it.hour * 60 + it.minute }
-    var marked = day != LocalDate.now()
-    val first = minOf(workStart / 60, (entries.minOfOrNull { it.first } ?: workStart) / 60)
-    val last = maxOf((workEnd - 1) / 60, (entries.maxOfOrNull { it.first } ?: 0) / 60)
-    body.addView(ui.section("Timeline"))
-    for (h in first..last) {
-        val line = ui.row()
-        line.addView(ui.text(ui.clock(h * 60), Type.LABEL, R.color.muted), ui.lp(ui.dp(68), -2))
-        line.addView(View(this).apply { setBackgroundColor(ui.color(R.color.line)) }, ui.lp(0, ui.dp(1), 1f))
-        body.addView(line, ui.lp(top = 16))
-        entries.filter { it.first / 60 == h }.forEach { show(it.third, it.second) }
-        if (!marked && now / 60 == h) { body.addView(ui.text("● Now ${ui.clock(now)}", Type.LABEL, R.color.warn), ui.lp(top = 4)); marked = true }
-    }
-    body.addView(ui.section("Unscheduled"))
-    val loose = store.data.tasks.filter { it.start == null && it.doneOn == null && (it.day == null || !it.day.isAfter(day)) }
-    if (loose.isEmpty()) show(ui.empty("Everything has a time", "New tasks without a time will wait here.", R.drawable.art_plan), "noloose")
-    else showTasks(loose, TaskFilter.UNSCHEDULED)
-}
-
-internal fun MainActivity.suggest() {
     val today = LocalDate.now()
-    if (day.isBefore(today)) return
-    val earliest = if (day == today) LocalTime.now().let { it.hour * 60 + it.minute } + 5 else 0
-    val p = Planner.suggest(day, store.data.tasks, store.data.events, workStart, workEnd, earliest, today = today)
-    if (p.placed.isEmpty() && p.unfit.isEmpty()) return notice("There are no unscheduled tasks to place.")
-    ui.sheet("Suggested plan") { sheet, d ->
-        p.placed.forEach {
-            sheet.addView(ui.item(it.task.title, "${ui.clock(it.start)} · ${it.task.duration} min · ${it.reason}") {}, ui.lp(top = 8))
-        }
-        if (p.unfit.isNotEmpty()) sheet.addView(ui.text("Does not fit: " + p.unfit.joinToString { it.title }, Type.SUPPORT, R.color.warn), ui.lp(top = 12))
-        sheet.addView(ui.text("Existing commitments are not moved. This is a suggestion, not the only good order.", Type.SUPPORT, R.color.muted), ui.lp(top = 12))
-        if (p.placed.isNotEmpty()) sheet.addView(ui.primary("Apply plan") {
-            store.saveAll(p.placed.map { it.task.copy(day = day, start = it.start) })
-            d.dismiss()
-        }, ui.lp(top = 16))
-        sheet.addView(ui.tertiary("Cancel") { d.dismiss() }, ui.lp(top = 8))
+    val head = ui.row()
+    head.addView(ui.title(day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))), ui.lp(0, -2, 1f))
+    head.addView(ui.button(if (month) "Week" else "Month") { month = !month; seen.clear(); render(0) }, ui.lp(-2, -2))
+    body.addView(head, ui.lp(top = 8))
+    if (month) monthGrid() else weekStrip()
+
+    val past = day.isBefore(today)
+    body.addView(ui.section(if (day == today) "Today" else if (day == today.plusDays(1)) "Tomorrow" else ui.date(day)))
+    val events = store.data.events.filter { it.occursOn(day) }
+    val tasks = store.data.tasks.filter { Rules.onDate(it, day) }
+    val rows = events.map { e -> Triple(e.start, "e" + e.id) { eventRow(e, day) } } +
+        tasks.map { t -> Triple(if (t.day == day) t.start ?: 1440 else 1441, "t" + t.id) { taskRow(t, day) } }
+    rows.sortedBy { it.first }.take(60).forEach { show(it.third(), "$day" + it.second) }
+    if (rows.isEmpty()) show(
+        if (past) ui.empty("Nothing here", "This day has passed.", R.drawable.art_free)
+        else ui.empty("A free day", "Nothing is planned.", R.drawable.art_free, "Add a task") { editTask(null) }, "free$day")
+    if (past) return
+
+    val waiting = store.data.tasks.filter { it.doneOn == null && it.start == null && (it.day == null || !it.day.isAfter(day)) }
+    if (waiting.isNotEmpty()) show(ui.primary("Plan my day") { suggest() }, "suggest", 18)
+    val undated = waiting.filter { it.day == null && it.due != day }
+    if (undated.isNotEmpty()) {
+        body.addView(ui.section("No date yet"))
+        showTasks(undated, TaskFilter.OPEN)
     }
 }
 
-internal fun MainActivity.calendar() {
-    stepper(day.format(DateTimeFormatter.ofPattern("MMMM yyyy")), { day = day.minusMonths(1) }, { day = day.plusMonths(1) }, "month")
+private fun MainActivity.hasItems(d: LocalDate) =
+    store.data.tasks.any { Rules.onDate(it, d) } || store.data.events.any { it.occursOn(d) }
+
+private fun MainActivity.pick(d: LocalDate) { day = d; render() }
+
+private fun MainActivity.weekStrip() {
+    val monday = prefs.getBoolean("mondayFirst", true)
+    val index = if (monday) day.dayOfWeek.value - 1 else day.dayOfWeek.value % 7
+    val start = day.minusDays(index.toLong())
+    val days = (0L..6L).map { start.plusDays(it) }
+    val from = lastNumbers.put("weekday", index) ?: index
+    val strip = WeekStrip(this, days, index, from, { hasItems(it) }, { pick(it) }) { pick(day.plusWeeks(it.toLong())) }
+    show(strip, "week", 10)
+    val arrows = ui.row()
+    arrows.addView(ui.icon(R.drawable.ic_back, "Previous week") { pick(day.minusWeeks(1)) })
+    arrows.addView(ui.tertiary("Back to today") { pick(LocalDate.now()) }.apply {
+        visibility = if (day == LocalDate.now()) View.INVISIBLE else View.VISIBLE
+    }, ui.lp(0, -2, 1f))
+    arrows.addView(ui.icon(R.drawable.ic_next, "Next week") { pick(day.plusWeeks(1)) })
+    body.addView(arrows, ui.lp(top = 6))
+}
+
+private fun MainActivity.monthGrid() {
     val mondayFirst = prefs.getBoolean("mondayFirst", true)
     val names = listOf("Mo", "Tu", "We", "Th", "Fr", "Sa", "Su").let { if (mondayFirst) it else listOf("Su") + it.dropLast(1) }
     val grid = ui.card().apply { setPadding(ui.dp(6), ui.dp(12), ui.dp(6), ui.dp(8)) }
@@ -97,16 +78,35 @@ internal fun MainActivity.calendar() {
             gravity = Gravity.CENTER
             if (d == day) background = ui.shape(ui.color(R.color.accent), 16)
             contentDescription = ui.date(d) + if (has) ", has items" else ""
-            if (inMonth) setOnClickListener { day = d; render() } else importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+            if (inMonth) { setOnClickListener { pick(d) }; Motion.pressable(this, 0.85f) }
+            else importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
         }, ui.lp(0, ui.dp(52), 1f))
         if (i % 7 == 6) { grid.addView(week); week = ui.row() }
     }
     show(grid, "grid", 10)
-    body.addView(ui.section(ui.date(day)))
-    val entries = agenda(day)
-    entries.forEach { show(it.third, it.second) }
-    // Timed tasks planned for this day are already in the list above.
-    val dated = store.data.tasks.filter { Rules.onDate(it, day) && !(it.day == day && it.start != null) }
-    showTasks(dated, TaskFilter.OPEN)
-    if (entries.isEmpty() && dated.isEmpty()) show(ui.empty("A free day", "Nothing is planned.", R.drawable.art_free, "Add an event") { editEvent(null, false) }, "free")
+    val arrows = ui.row()
+    arrows.addView(ui.icon(R.drawable.ic_back, "Previous month") { pick(day.minusMonths(1)) })
+    arrows.addView(View(this), ui.lp(0, 1, 1f))
+    arrows.addView(ui.icon(R.drawable.ic_next, "Next month") { pick(day.plusMonths(1)) })
+    body.addView(arrows, ui.lp(top = 6))
+}
+
+internal fun MainActivity.suggest() {
+    val today = LocalDate.now()
+    if (day.isBefore(today)) return
+    val earliest = if (day == today) LocalTime.now().let { it.hour * 60 + it.minute } + 5 else 0
+    val p = Planner.suggest(day, store.data.tasks, store.data.events, workStart, workEnd, earliest, today = today)
+    if (p.placed.isEmpty() && p.unfit.isEmpty()) return notice("There are no tasks waiting for a time.")
+    ui.sheet("Plan my day") { sheet, d ->
+        p.placed.forEach {
+            sheet.addView(ui.item(it.task.title, "${ui.clock(it.start)} · ${it.task.duration} min") {}, ui.lp(top = 8))
+        }
+        if (p.unfit.isNotEmpty()) sheet.addView(ui.text("No room for: " + p.unfit.joinToString { it.title }, Type.SUPPORT, R.color.warn), ui.lp(top = 12))
+        sheet.addView(ui.text("Nothing already at a set time is moved.", Type.SUPPORT, R.color.muted), ui.lp(top = 12))
+        if (p.placed.isNotEmpty()) sheet.addView(ui.primary("Use these times") {
+            store.saveAll(p.placed.map { it.task.copy(day = day, start = it.start) })
+            d.dismiss()
+        }, ui.lp(top = 16))
+        sheet.addView(ui.tertiary("Cancel") { d.dismiss() }, ui.lp(top = 8))
+    }
 }

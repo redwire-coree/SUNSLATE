@@ -54,7 +54,7 @@ class Onboarding(
             else -> {
                 content.addView(ui.text("Three things to know", Type.DISPLAY))
                 listOf(
-                    "+ adds anything" to "Tasks, events, habits and notes.",
+                    "One + button" to "Add a task, an event or a habit from the same place.",
                     "Plan shows your day" to "Ask for a suggested schedule. Nothing moves until you approve.",
                     "No account needed" to "Export a backup from Settings whenever you like.",
                 ).forEach { (head, detail) ->

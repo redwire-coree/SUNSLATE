@@ -33,6 +33,10 @@ internal fun MainActivity.gallery() {
         ui.item("Completed task", "", true) {},
         ui.item("Needs attention", "Reschedule · yesterday", false, highlight = true) {},
     )
+    section("Choices and time",
+        Segmented(this, listOf("Task", "Event", "Habit"), 0) {},
+        ui.timeField("Time", 9 * 60, true).first,
+    )
     section("Messages",
         ui.button("Show a message") { notice("Saved.") },
         ui.button("Show undo") { notice("Task completed", "Undo") {} },

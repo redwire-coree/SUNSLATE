@@ -13,6 +13,9 @@ object Rules {
     fun label(t: Task, today: LocalDate): String? =
         if (overdue(t, today)) "Overdue" else if (reschedule(t, today)) "Reschedule" else null
 
+    /** Work planned for a later day cannot be ticked off before that day arrives. */
+    fun canComplete(t: Task, today: LocalDate) = t.day?.isAfter(today) != true
+
     /** A task belongs to a date when it is planned for it or its deadline falls on it. */
     fun onDate(t: Task, d: LocalDate) = t.day == d || t.due == d
 
@@ -21,21 +24,12 @@ object Rules {
 }
 
 enum class TaskFilter(val label: String) {
-    OPEN("Open"), TODAY("Today"), UPCOMING("Upcoming"), OVERDUE("Overdue"), RESCHEDULE("Reschedule"),
-    UNSCHEDULED("Unscheduled"), HIGH("High priority"), COMPLETED("Completed");
+    OPEN("To do"), LATE("Late"), COMPLETED("Done");
 
-    fun matches(t: Task, today: LocalDate): Boolean {
-        val open = t.doneOn == null
-        return when (this) {
-            OPEN -> open
-            TODAY -> open && Rules.onDate(t, today)
-            UPCOMING -> open && (t.day?.isAfter(today) == true || t.due?.isAfter(today) == true)
-            OVERDUE -> Rules.overdue(t, today)
-            RESCHEDULE -> Rules.reschedule(t, today)
-            UNSCHEDULED -> open && t.start == null
-            HIGH -> open && t.priority >= 3
-            COMPLETED -> !open
-        }
+    fun matches(t: Task, today: LocalDate) = when (this) {
+        OPEN -> t.doneOn == null
+        LATE -> Rules.needsAttention(t, today)
+        COMPLETED -> t.doneOn != null
     }
 }
 
@@ -47,7 +41,7 @@ object Completion {
     data class Change(val task: Task, val add: Task? = null, val remove: String? = null)
 
     fun complete(t: Task, today: LocalDate, newId: () -> String): Change? {
-        if (t.doneOn != null) return null
+        if (t.doneOn != null || !Rules.canComplete(t, today)) return null
         if (t.repeat == Repeat.NONE || t.spawnedId != null) return Change(t.copy(doneOn = today))
         var due = t.due
         var day = t.day ?: if (t.due == null) today else null

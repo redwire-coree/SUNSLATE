@@ -131,74 +131,108 @@ launch()
 expect("Upgrade check")
 shot("04-today")
 
-# Fresh install: onboarding, empty states and a short recording.
+# Fresh install with animations off (the emulator default) so every step is deterministic.
 adb("shell", "pm", "clear", PKG)
-# The emulator action switches animations off; turn them on so the motion is run and filmed.
-for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
-    setting("global", key, "1")
-recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "170", "--bit-rate", "4000000", "/sdcard/flow.mp4"])
-time.sleep(1)
 launch()
-time.sleep(5)
+time.sleep(3)
 shot("01-onboarding")
 tap("Continue"); shot("02-onboarding-week")
 tap("Continue"); shot("03-onboarding-tips")
 tap("Start planning")
 shot("empty-today")
-tap("Progress"); shot("empty-progress")
 tap("Habits"); shot("empty-habits")
 tap("Plan"); shot("empty-plan")
-tap("Today"); tap("Notes"); shot("empty-notes")
-tap("Today"); tap("All tasks"); shot("empty-tasks")
-tap("Back to Today")
+tap("Today")
 
-tap("Add"); time.sleep(3); shot("05-quick-menu")
-tap("New task"); tap("What needs doing?"); type_text("Write the weekly report"); hide_keyboard()
-shot("06-new-task")
-tap("More options"); shot("07-task-options")
-adb("shell", "input", "swipe", "500", "1900", "500", "500")
-shot("07-task-options-lower")
+
+def add(kind, title):
+    tap("Add")
+    time.sleep(1)
+    if kind != "Task":
+        tap(kind)
+    hint = {"Task": "What needs doing?", "Event": "What is happening?", "Habit": "What do you want to repeat?"}[kind]
+    tap(hint)
+    type_text(title)
+
+
+add("Task", "Write the weekly report"); hide_keyboard()
+shot("05-add-task")
+tap("More options"); shot("06-task-options")
+tap("Add time", required=False); shot("07-clock")
+if tap("Set time", required=False):
+    shot("07-time-set")
 save()
 expect("Write the weekly report")
-tap("Mark complete: Write the weekly report"); shot("08-completed")
-tap("Undo", required=False)  # the bar may have timed out while the screen was read
-tap("Add"); tap("New habit"); tap("Habit name"); type_text("Read ten pages"); save()
-for title in ("Maths class", "Study group"):  # both 9 to 10, so they overlap
-    tap("Add"); tap("New event"); tap("Event title"); type_text(title); save()
-shot("08b-overlap")
-tap("Plan"); shot("09-plan-day")
-tap("Suggest a plan"); shot("10-suggestion")
-tap("Apply plan")
-shot("11-planned")
-tap("Previous day"); shot("11b-past-day")
-tap("Next day")
-tap("Month"); shot("12-plan-month")
-tap("Habits"); tap("Mark complete: Read ten pages"); shot("13-habits")
-tap("Progress"); shot("14-progress")
-tap("Today")
-recorder.wait(timeout=200)
-adb("pull", "/sdcard/flow.mp4", f"{OUT}/flow.mp4", check=False)
 
+# A task for tomorrow must not be completable today.
+add("Task", "Call the bank"); hide_keyboard(); tap("Tomorrow"); save()
+tap("Plan"); tap("Month"); shot("08-month")
+tap("Week")
+tomorrow = time.strftime("%A %-d %B", time.localtime(time.time() + 86400))
+tomorrow = adb("shell", "date -d @$(($(date +%s)+86400)) '+%A %-d %B'").decode().strip() or tomorrow
+if not tap(tomorrow + ", has items", required=False):
+    tap("Next week"); tap(tomorrow + ", has items")
+expect("Locked: Call the bank")
+tap("Locked: Call the bank")
+shot("09-future-locked")
+expect("Do today")
+tap("Today")
+tap("Mark complete: Write the weekly report"); shot("10-completed")
+add("Habit", "Read ten pages"); hide_keyboard(); save()
+for title in ("Maths class", "Study group"):  # both 9 to 10, so they overlap
+    add("Event", title); save()
+shot("11-today-full")
+tap("Plan"); shot("12-plan-day")
+tap("Previous week"); shot("13-past-week")
+tap("Back to today")
+tap("Habits"); tap("Mark complete: Read ten pages"); shot("14-habits")
+tap("Today"); shot("04b-today")
 tap("All tasks"); shot("14b-tasks-filters")
 tap("Back to Today"); tap("Settings"); shot("15-settings")
-adb("shell", "input", "swipe", "500", "1900", "500", "500")
+scroll_to("Notes"); shot("empty-notes")
+tap("Back to Today"); tap("Settings")
+adb("shell", "input", "swipe", "500", "1900", "500", "300")
+adb("shell", "input", "swipe", "500", "1900", "500", "300")
 shot("15b-settings-lower")
-scroll_to("Component gallery"); shot("16-gallery")
-for i in range(1, 4):
-    adb("shell", "input", "swipe", "500", "1900", "500", "400")
-    shot(f"16-gallery-{i}")
+tap("Back to Today", required=False)
+
+# Animations on: film a tour of the motion. Taps use positions so a moving view cannot stall the script.
+restart()
+spots = {t: find(t) for t in ("Today", "Plan", "Habits", "Add")}
+for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+    setting("global", key, "1")
+adb("shell", "am", "force-stop", PKG)
+recorder = subprocess.Popen(["adb", "shell", "screenrecord", "--time-limit", "45", "--bit-rate", "4000000", "/sdcard/flow.mp4"])
+time.sleep(1)
+launch()
+time.sleep(1)
+for name in ("Plan", "Habits", "Today"):
+    adb("shell", "input", "tap", str(spots[name][0]), str(spots[name][1]))
+    time.sleep(2.5)
+    screen("anim-" + name)
+adb("shell", "input", "tap", str(spots["Add"][0]), str(spots["Add"][1]))
+time.sleep(3)
+screen("anim-add")
+for _ in range(2):
+    adb("shell", "input", "keyevent", "4")
+    time.sleep(1)
+recorder.wait(timeout=90)
+adb("pull", "/sdcard/flow.mp4", f"{OUT}/flow.mp4", check=False)
+for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+    setting("global", key, "0")
 
 adb("shell", "cmd", "uimode", "night", "yes")
 time.sleep(2)
 restart()
 shot("17-dark-today")
+tap("Add"); time.sleep(1); shot("17b-dark-add"); adb("shell", "input", "keyevent", "4"); time.sleep(1); adb("shell", "input", "keyevent", "4"); time.sleep(1)
 tap("Plan"); shot("18-dark-plan")
 adb("shell", "cmd", "uimode", "night", "no")
 time.sleep(2)
 
 # A long jump with slowed animations: the pill must not smear across the labels.
 restart()
-target = find("Progress")
+target = find("Habits")
 setting("global", "animator_duration_scale", "10")
 restart()
 time.sleep(2)
@@ -212,7 +246,7 @@ for scale, name in (("1.3", "19-font-1_3"), ("2.0", "19-font-2_0")):
     setting("system", "font_scale", scale)
     restart()
     shot(name)
-    tap("Add"); tap("New task"); shot(name + "-new-task")
+    tap("Add"); time.sleep(1); shot(name + "-add")
     adb("shell", "input", "keyevent", "4"); time.sleep(1)
     adb("shell", "input", "keyevent", "4"); time.sleep(1)
 setting("system", "font_scale", "1.0")
@@ -226,7 +260,7 @@ tap("Back to Today")
 adb("shell", "wm", "density", "reset")
 time.sleep(2)
 restart()
-tabs = [find(t) for t in ("Today", "Plan", "Habits", "Progress")]
+tabs = [find(t) for t in ("Today", "Plan", "Habits")]
 for _ in range(10):
     for x, y in tabs:
         adb("shell", "input", "tap", str(x), str(y))
@@ -246,7 +280,7 @@ adb("shell", f'sqlite3 /data/data/{PKG}/databases/sunslate.db "{sql}"')
 adb("logcat", "-c")
 restart()
 shot("22-large-today")
-for name in ("Plan", "Habits", "Progress", "Today"):
+for name in ("Plan", "Habits", "Today"):
     tap(name)
 tap("All tasks"); shot("22-large-tasks")
 

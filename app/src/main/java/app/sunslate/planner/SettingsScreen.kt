@@ -55,6 +55,8 @@ internal fun MainActivity.settings() {
             }
         })
     }
+    body.addView(ui.section("Extras"))
+    body.addView(ui.item("Notes", "Quick things to remember") { go("Notes") })
     body.addView(ui.section("Reminders"))
     val manager = getSystemService(NotificationManager::class.java)
     body.addView(ui.item("Notifications", if (manager.areNotificationsEnabled()) "Allowed" else "Off · reminders cannot appear. Tap to change") {
@@ -79,7 +81,6 @@ internal fun MainActivity.settings() {
             }
         }
     })
-    body.addView(ui.item("Component gallery", "Every control, state and picture in the app") { go("Gallery") })
     val mark = LogoMark(this)
     val word = Wordmark(this, 400, centered = true)
     body.addView(ui.card().apply {
@@ -90,6 +91,7 @@ internal fun MainActivity.settings() {
         contentDescription = "Sunslate logo"
         isClickable = true; isFocusable = true
         setOnClickListener { mark.play(); word.play() }
+        setOnLongClickListener { go("Gallery"); true }
         Motion.pressable(this, 0.97f)
     }, ui.lp(top = 24))
     body.addView(ui.text("Version ${packageManager.getPackageInfo(packageName, 0).versionName} · No account, no tracking, no network access. " +

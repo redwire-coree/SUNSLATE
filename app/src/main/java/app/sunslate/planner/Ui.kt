@@ -3,7 +3,6 @@ package app.sunslate.planner
 import android.animation.ValueAnimator
 import android.app.DatePickerDialog
 import android.app.Dialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.Paint
@@ -41,7 +40,13 @@ class Ui(val c: Context) {
     }
     private fun heading(v: View) { if (android.os.Build.VERSION.SDK_INT >= 28) v.isAccessibilityHeading = true }
     fun title(s: String) = text(s, Type.TITLE).apply { heading(this) }
-    fun section(s: String) = text(s, Type.SECTION).apply { setPadding(dp(4), dp(34), 0, dp(6)); heading(this) }
+    fun section(s: String) = text(s, Type.SECTION).apply {
+        setPadding(dp(4), dp(34), 0, dp(6)); heading(this)
+        val mark = c.getDrawable(R.drawable.ic_symbol)!!.apply { setBounds(0, 0, dp(30), dp(30)) }
+        setCompoundDrawablesRelative(mark, null, null, null)
+        compoundDrawablePadding = dp(4)
+        gravity = Gravity.CENTER_VERTICAL
+    }
 
     fun button(label: String, onClick: () -> Unit) = text(label, Type.BUTTON, R.color.accent_text).apply {
         gravity = Gravity.CENTER; minHeight = dp(48); minWidth = dp(48)
@@ -122,13 +127,14 @@ class Ui(val c: Context) {
 
     /** A card row: optional check circle, title, detail line. */
     fun item(title: String, detail: String, checked: Boolean? = null, onCheck: () -> Unit = {},
-             highlight: Boolean = false, animateCheck: Boolean = false, onClick: () -> Unit) = row().apply {
+             highlight: Boolean = false, animateCheck: Boolean = false, locked: Boolean = false, onClick: () -> Unit) = row().apply {
         background = ripple(shape(color(R.color.card), 24, color(if (highlight) R.color.accent else R.color.line)))
         setPadding(dp(10), dp(15), dp(18), dp(15))
         minimumHeight = dp(76)
         if (checked != null) addView(CheckCircle(c, checked, animateCheck).apply {
-            contentDescription = if (checked) "Completed: $title. Tap to undo" else "Mark complete: $title"
-            setOnClickListener { Feedback.tap(this); if (!checked) Burst.from(this); onCheck() }
+            contentDescription = if (locked) "Locked: $title" else if (checked) "Completed: $title. Tap to undo" else "Mark complete: $title"
+            if (locked) alpha = 0.3f
+            setOnClickListener { Feedback.tap(this); if (!checked && !locked) Burst.from(this); onCheck() }
         }, lp(dp(48), dp(48))) else setPadding(dp(20), dp(15), dp(18), dp(15))
         addView(column().apply {
             addView(text(title, Type.STRONG, if (checked == true) R.color.muted else R.color.ink).apply {
@@ -139,6 +145,7 @@ class Ui(val c: Context) {
         isClickable = true; isFocusable = true
         setOnClickListener { onClick() }
         Motion.pressable(this, 0.975f)
+        if (checked == false && !locked) Swipe.toFinish(this) { Burst.from(this); onCheck() }
         layoutParams = lp(top = 12)
     }
 
@@ -193,13 +200,14 @@ class Ui(val c: Context) {
     fun toggle(label: String, on: Boolean) = Switch(c).apply { text = label; Type.BODY.apply(this); isChecked = on; minHeight = dp(48) }
 
     /** Picker buttons; long-press clears an optional value. */
-    fun dateField(label: String, start: LocalDate?, optional: Boolean): Pair<View, () -> LocalDate?> {
+    fun dateField(label: String, start: LocalDate?, optional: Boolean, fromToday: Boolean = false): Pair<View, () -> LocalDate?> {
         var value = start
         lateinit var b: TextView
         fun show() { b.text = "$label: ${value?.let { date(it) } ?: "none"}" }
         b = button("") {
             val d = value ?: LocalDate.now()
-            DatePickerDialog(c, { _, y, m, day -> value = LocalDate.of(y, m + 1, day); show() }, d.year, d.monthValue - 1, d.dayOfMonth).show()
+            DatePickerDialog(c, { _, y, m, day -> value = LocalDate.of(y, m + 1, day); show() }, d.year, d.monthValue - 1, d.dayOfMonth)
+                .apply { if (fromToday) datePicker.minDate = System.currentTimeMillis() - 1000 }.show()
         }
         if (optional) b.setOnLongClickListener { value = null; show(); true }
         show()
@@ -208,15 +216,16 @@ class Ui(val c: Context) {
 
     fun timeField(label: String, start: Int?, optional: Boolean): Pair<View, () -> Int?> {
         var value = start
-        lateinit var b: TextView
-        fun show() { b.text = "$label: ${value?.let { clock(it) } ?: "none"}" }
-        b = button("") {
-            val m = value ?: 9 * 60
-            TimePickerDialog(c, { _, h, min -> value = h * 60 + min; show() }, m / 60, m % 60, h24).show()
+        val pick = button("") {}
+        val clear = tertiary("Remove time") {}
+        fun show() {
+            pick.text = value?.let { "$label  ${clock(it)}" } ?: "Add ${label.lowercase()}"
+            clear.visibility = if (optional && value != null) View.VISIBLE else View.GONE
         }
-        if (optional) b.setOnLongClickListener { value = null; show(); true }
+        pick.setOnClickListener { pickTime(label, value ?: 9 * 60) { value = it; show() } }
+        clear.setOnClickListener { value = null; show() }
         show()
-        return b to { value }
+        return column().apply { addView(pick, lp()); addView(clear, lp()) } to { value }
     }
 
     /** Bottom sheet used by every editor and chooser. */

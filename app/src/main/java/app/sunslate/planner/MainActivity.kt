@@ -15,10 +15,8 @@ import app.sunslate.planner.core.*
 import java.io.ByteArrayOutputStream
 import java.time.LocalDate
 
-internal val PRIORITIES = listOf("None", "Low", "Medium", "High", "Urgent")
 internal val REPEATS = listOf("Never", "Daily", "Weekly")
-internal val DURATIONS = listOf(15, 30, 45, 60, 90, 120, 180, 240)
-internal val TABS = listOf("Today", "Plan", "Habits", "Progress")
+internal val TABS = listOf("Today", "Plan", "Habits")
 
 class MainActivity : Activity() {
     internal lateinit var ui: Ui
@@ -30,7 +28,6 @@ class MainActivity : Activity() {
     internal lateinit var scroll: ScrollView
     internal lateinit var nav: GooNav
     internal lateinit var add: View
-    internal var menu: View? = null
     internal var onboarding: Onboarding? = null
     internal var onboardStep = 0
     internal var tab = "Today"
@@ -68,7 +65,8 @@ class MainActivity : Activity() {
             background = ui.ripple(ui.shape(ui.color(R.color.accent), 32))
             elevation = ui.dp(6).toFloat()
             contentDescription = "Add"
-            setOnClickListener { openMenu() }
+            setOnClickListener { addNew() }
+            Motion.pressable(this, 0.85f)
         }
         content = FrameLayout(this).apply {
             addView(scroll)
@@ -77,7 +75,7 @@ class MainActivity : Activity() {
             })
         }
         nav = GooNav(this, listOf("Today" to R.drawable.ic_today, "Plan" to R.drawable.ic_plan,
-            "Habits" to R.drawable.ic_habits, "Progress" to R.drawable.ic_progress)) { i ->
+            "Habits" to R.drawable.ic_habits)) { i ->
             if (tab == TABS[i]) scroll.smoothScrollTo(0, 0) else go(TABS[i])
         }
         val bar = topBar()
@@ -121,11 +119,7 @@ class MainActivity : Activity() {
             setBackgroundColor(ui.color(R.color.bg))
             setPadding(ui.dp(16), ui.dp(12), ui.dp(16), ui.dp(10))
             addView(brand, ui.lp(0, -2, 1f))
-            listOf(Triple("Tasks", R.drawable.ic_tasks, "All tasks"), Triple("Notes", R.drawable.ic_notes, "Notes"),
-                Triple("Settings", R.drawable.ic_settings, "Settings")).forEach { (screen, icon, label) ->
-                addView(ui.icon(icon, label) { if (tab != screen) go(screen) }
-                    .apply { (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(6) })
-            }
+            addView(ui.icon(R.drawable.ic_settings, "Settings") { if (tab != "Settings") go("Settings") })
         }
     }
 
@@ -162,7 +156,6 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated in Java")
     override fun onBackPressed() {
         when {
-            menu != null -> closeMenu()
             onboarding == null && tab != "Today" -> go("Today")
             else -> @Suppress("DEPRECATION") super.onBackPressed()
         }
@@ -192,8 +185,9 @@ class MainActivity : Activity() {
         busyByDay.clear()
         order = 0
         if (!store.loaded) loading() else when (tab) {
-            "Today" -> today(); "Plan" -> plan(); "Habits" -> habits(); "Progress" -> progress()
+            "Plan" -> plan(); "Habits" -> habits()
             "Tasks" -> tasks(); "Notes" -> notes(); "Settings" -> settings(); "Gallery" -> gallery()
+            else -> today()
         }
         nav.select(TABS.indexOf(tab), true)
         justChecked = null
@@ -223,37 +217,47 @@ class MainActivity : Activity() {
     /** Busy time per day, worked out once per redraw. */
     private fun busy(d: LocalDate) = busyByDay.getOrPut(d) { Planner.busy(d, store.data.tasks, store.data.events) }
 
-    internal fun taskRow(t: Task): View {
+    /** [viewing] is the day on screen; a past day is history, a future one has not happened yet. */
+    internal fun taskRow(t: Task, viewing: LocalDate = LocalDate.now()): View {
         val today = LocalDate.now()
         val label = Rules.label(t, today)
         val start = t.start
         val on = t.day
         val clash = t.doneOn == null && start != null && on != null && Rules.clashes(Slot(start, start + t.duration), busy(on))
+        val past = viewing.isBefore(today)
+        val future = t.doneOn == null && !Rules.canComplete(t, today)
         val detail = listOfNotNull(
             label,
             start?.let { ui.clock(it) },
-            t.day?.takeIf { it != today }?.let { ui.date(it) },
+            on?.takeIf { it != viewing }?.let { ui.date(it) },
             t.due?.let { "due " + ui.date(it) },
-            PRIORITIES[t.priority].takeIf { t.priority > 0 }?.let { "$it priority" },
+            "Important".takeIf { t.priority >= 3 },
             REPEATS[t.repeat.ordinal].takeIf { t.repeat != Repeat.NONE },
             "Overlaps".takeIf { clash },
         ).joinToString(" · ")
-        return ui.item(t.title, detail, t.doneOn != null, { toggle(t) }, label != null || clash, justChecked == t.id) { editTask(t) }
+        val check = {
+            when {
+                past -> notice("That day has passed. Finish it from Today.", "Today") { go("Today") }
+                future -> notice("Planned for ${ui.date(on!!)}.", "Do today") { store.save(t.copy(day = today)) }
+                else -> toggle(t)
+            }
+        }
+        return ui.item(t.title, detail, t.doneOn != null, check, label != null || clash, justChecked == t.id,
+            locked = past || future) { editTask(t) }
     }
 
     internal fun eventRow(e: Event, d: LocalDate): View {
-        val kind = if (e.block) "Time block" else "Event"
         val clash = Rules.clashes(Slot(e.start, e.end), busy(d))
-        return ui.item(e.title, "${ui.clock(e.start)} – ${ui.clock(e.end)} · $kind" + if (clash) " · Overlaps" else "",
+        return ui.item(e.title, "${ui.clock(e.start)} – ${ui.clock(e.end)}" + if (clash) " · Overlaps" else "",
             highlight = clash) { editEvent(e, e.block) }
     }
 
-    internal fun showTask(t: Task) = show(taskRow(t), "t" + t.id)
+    internal fun showTask(t: Task, viewing: LocalDate = LocalDate.now()) = show(taskRow(t, viewing), "t" + t.id)
 
     /** Long lists stop early and point at the full list, so a screen never builds thousands of rows. */
-    internal fun showTasks(list: List<Task>, filter: TaskFilter, limit: Int = 40) {
-        list.take(limit).forEach(::showTask)
-        if (list.size > limit) body.addView(ui.button("See all ${list.size} in Tasks") {
+    internal fun showTasks(list: List<Task>, filter: TaskFilter, viewing: LocalDate = LocalDate.now(), limit: Int = 40) {
+        list.take(limit).forEach { showTask(it, viewing) }
+        if (list.size > limit) body.addView(ui.button("See all ${list.size}") {
             this.filter = filter.ordinal; query = ""; go("Tasks")
         }, ui.lp(top = 8))
     }
@@ -270,17 +274,41 @@ class MainActivity : Activity() {
             store.toggleHabit(h.id, today)
         }, animateCheck = justChecked == h.id) { editHabit(h) }
 
+    /** A full-screen moment when the last thing for today is finished. */
+    internal fun celebrate() {
+        val layer = ui.column().apply {
+            gravity = Gravity.CENTER
+            setBackgroundColor(ui.color(R.color.bg))
+            val mark = LogoMark(this@MainActivity)
+            addView(mark, LinearLayout.LayoutParams(ui.dp(220), ui.dp(210)))
+            addView(ui.text("All done!", Type.DISPLAY).apply { gravity = Gravity.CENTER }, ui.lp(top = 12))
+            addView(ui.text("Today is yours now.", Type.BODY, R.color.muted).apply { gravity = Gravity.CENTER }, ui.lp(top = 6))
+            isClickable = true
+            setOnClickListener { root.removeView(this) }
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            alpha = 0f
+        }
+        root.addView(layer)
+        layer.animate().alpha(1f).setDuration(Motion.BASE).withEndAction { Burst.from(layer.getChildAt(0)) }.start()
+        if (!Motion.on) layer.alpha = 1f
+        layer.postDelayed({ layer.animate().alpha(0f).setDuration(Motion.EMPHASIS).withEndAction { root.removeView(layer) }.start() }, 2200)
+    }
+
     /** The one message bar. A new message replaces the last, so messages never queue or go stale. */
     internal fun notice(message: String, action: String? = null, onAction: () -> Unit = {}) {
         content.findViewWithTag<View>("notice")?.let { content.removeView(it) }
         val bar = ui.row().apply {
             tag = "notice"
             background = ui.shape(ui.color(R.color.raised), 26, ui.color(R.color.line))
-            setPadding(ui.dp(18), ui.dp(4), ui.dp(if (action == null) 18 else 4), ui.dp(4))
+            setPadding(ui.dp(10), ui.dp(4), ui.dp(if (action == null) 18 else 4), ui.dp(4))
             minimumHeight = ui.dp(52)
             elevation = ui.dp(8).toFloat()
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
         }
+        bar.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_symbol)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+        }, LinearLayout.LayoutParams(ui.dp(34), ui.dp(34)).apply { marginEnd = ui.dp(8) })
         bar.addView(ui.text(message, Type.STRONG), ui.lp(0, -2, 1f))
         if (action != null) bar.addView(ui.button(action) { content.removeView(bar); onAction() }, ui.lp(-2, -2))
         content.addView(bar, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM).apply {
@@ -298,12 +326,6 @@ class MainActivity : Activity() {
         row.addView(ui.title(title), ui.lp(0, -2, 1f))
         body.addView(row)
         if (subtitle != null) body.addView(ui.text(subtitle, Type.SUPPORT, R.color.muted))
-    }
-
-    internal fun agenda(d: LocalDate): List<Triple<Int, String, View>> {
-        val events = store.data.events.filter { it.occursOn(d) }.map { Triple(it.start, "e" + it.id, eventRow(it, d)) }
-        val timed = store.data.tasks.filter { it.day == d && it.start != null }.map { Triple(it.start!!, "t" + it.id, taskRow(it)) }
-        return (events + timed).sortedBy { it.first }
     }
 
     /** The date a new item starts with: the day being planned, but never one already past. */

@@ -57,6 +57,10 @@ class StoreTest {
         store.setDone("t1", true)
         settle()
         val next = store.data.tasks.first { it.id != "t1" }
+        store.setDone(next.id, true) // still tomorrow's work, so nothing happens
+        settle()
+        assertNull(store.data.tasks.first { it.id == next.id }.doneOn)
+        store.save(next.copy(day = today))
         store.setDone(next.id, true)
         store.setDone("t1", false)
         settle()
