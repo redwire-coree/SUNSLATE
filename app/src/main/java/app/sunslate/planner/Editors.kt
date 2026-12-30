@@ -73,6 +73,7 @@ private fun MainActivity.editor(start: Int, t: Task?, e: Event?, h: Habit?, bloc
         draw(start)
         if (adding) first = field
     }
+    thinType(dialog)
     // A new item starts with the keyboard up, so it is ready to type.
     first?.let { f ->
         f.requestFocus()
@@ -269,4 +270,21 @@ internal fun MainActivity.editNote(n: Note?) {
         }, ui.lp(top = 8))
     }
     dialog.setOnDismissListener { saveOpenNote?.invoke(); saveOpenNote = null }
+}
+
+/** The add and edit forms use smaller, thinner lettering. Parts drawn later are caught before they show. */
+private fun MainActivity.thinType(dialog: Dialog) {
+    val root = dialog.window!!.decorView
+    val done = java.util.Collections.newSetFromMap(java.util.WeakHashMap<View, Boolean>())
+    val light = Type.face(this, R.font.ui_light)
+    fun thin(v: View) {
+        if (v is TextView && done.add(v)) {
+            v.typeface = light
+            if (v is FitText) v.base *= 0.86f
+            v.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, v.textSize * 0.86f)
+        }
+        if (v is android.view.ViewGroup) for (i in 0 until v.childCount) thin(v.getChildAt(i))
+    }
+    thin(root)
+    root.viewTreeObserver.addOnPreDrawListener { thin(root); true }
 }
