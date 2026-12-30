@@ -69,7 +69,7 @@ class ClockDial(c: Context, start: Int, private val onChange: (Int) -> Unit, pri
         canvas.drawLine(cx, cy, hx, hy, paint)
         canvas.drawCircle(hx, hy, px(23f), paint)
         paint.textSize = px(17f)
-        paint.typeface = resources.getFont(R.font.switzer)
+        paint.typeface = resources.getFont(R.font.ui_medium)
         val chosen = if (pickingMinutes) minutes % 60 else (minutes / 60 % 12).let { if (it == 0) 12 else it }
         for (i in 0 until 12) {
             val value = if (pickingMinutes) i * 5 else if (i == 0) 12 else i
