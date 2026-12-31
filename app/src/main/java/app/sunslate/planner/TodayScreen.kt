@@ -23,10 +23,10 @@ internal fun MainActivity.today() {
     val share = if (whole == 0) 0f else (mine.count { it.doneOn != null } + routine.count { today in it.done }).toFloat() / whole
     if (name.isNotEmpty()) body.addView(ui.text("$hello,", Type.DISPLAY), ui.lp(top = 4))
     body.addView(ui.row().apply {
-        // The name stays close under the greeting; the face hangs below it, clear of the words above.
-        if (name.isNotEmpty()) gravity = android.view.Gravity.TOP
-        addView(ui.text(name.ifEmpty { hello }, Type.DISPLAY), ui.lp(0, -2, 1f))
-        addView(avatarBadge(share), LinearLayout.LayoutParams(ui.dp(76), ui.dp(76)).apply { marginStart = ui.dp(10) })
+        val who = ui.text(name.ifEmpty { hello }, Type.DISPLAY)
+        who.maxWidth = resources.displayMetrics.widthPixels - ui.dp(108)
+        addView(who, LinearLayout.LayoutParams(-2, -2))
+        addView(avatarBadge(share), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { marginStart = ui.dp(10) })
     })
 
     val late = s.tasks.filter { Rules.needsAttention(it, today) }.sortedBy { it.due ?: it.day }
@@ -76,7 +76,7 @@ internal fun MainActivity.today() {
             background = ui.shape(ui.color(R.color.accent), 28)
             val words = ui.column().apply {
                 addView(ui.text("Do this now · $why", Type.LABEL, R.color.on_accent))
-                addView(ui.text(task.title, Type.TITLE, R.color.on_accent), ui.lp(top = 4))
+                addView(ui.text(task.title, Type.SECTION, R.color.on_accent).apply { textSize = 18f; maxLines = 2; ellipsize = android.text.TextUtils.TruncateAt.END }, ui.lp(top = 4))
                 task.start?.let { addView(ui.text(ui.clock(it), Type.STRONG, R.color.on_accent)) }
             }
             val spent = focus.today()
@@ -85,7 +85,7 @@ internal fun MainActivity.today() {
                 // Fills with focused minutes, towards two hours a day.
                 addView(SunRing(context, (spent / 120f).coerceAtMost(1f), "${spent}m", true, ui.fresh).apply {
                     contentDescription = "$spent minutes focused today"
-                }, LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)))
+                }, LinearLayout.LayoutParams(ui.dp(58), ui.dp(58)).apply { marginStart = ui.dp(10) })
             })
             addView(ui.row().apply {
                 addView(ui.button(if (focusing != null) "Open timer" else "Start focus") { openFocus(task) }, ui.lp(0, -2, 1.4f))
@@ -93,7 +93,8 @@ internal fun MainActivity.today() {
                     if (focus.task == task.id) focus.finish()
                     store.setDone(task.id, true) { celebrateFocus() }
                 }, ui.lp(0, -2, 1f).apply { marginStart = ui.dp(8) })
-            }, ui.lp(top = 14))
+            }, ui.lp(top = 10))
+            setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(14))
         }, "next", 12)
     }
     Digest.next(s.tasks.filter { it.id != picked?.first?.id }, events, today, minute)?.takeIf { it.start - minute <= 120 }?.let {

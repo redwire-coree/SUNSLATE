@@ -50,7 +50,7 @@ object Digest {
             compareByDescending<Task> { it.priority }.thenBy { it.due ?: LocalDate.MAX }.thenBy { it.start ?: 1440 }.thenBy { it.created },
         )?.let { it to why }
         return first(open.filter { it.day == today && it.start != null && it.start in (minute - 30)..(minute + 60) }, "it is time")
-            ?: first(late, "waiting from before")
+            ?: first(late, "overdue")
             ?: first(open.filter { it.due == today }, "due today")
             ?: first(open.filter { it.priority >= 3 }, "important")
             ?: first(open, "next on your list")

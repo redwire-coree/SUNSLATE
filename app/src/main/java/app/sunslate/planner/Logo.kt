@@ -208,7 +208,7 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         paint.color = context.getColor(R.color.card)
         for (k in 0..1) {
             val span = w + px(120f)
-            val x = ((travel + k * 0.55f) % 1f) * span - px(60f)
+            val x = w * 0.5f + ((travel + k * 0.55f) % 1f) * (w * 0.5f + px(60f))
             val y = h * (0.16f + k * 0.34f)
             paint.alpha = if (night) 90 else 190
             canvas.drawRoundRect(x - px(26f), y, x + px(26f), y + px(13f), px(7f), px(7f), paint)
@@ -217,9 +217,9 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
         }
         if (!night) {
             paint.color = context.getColor(R.color.accent_text)
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = px(1.6f); paint.alpha = 150
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = px(1.6f); paint.alpha = 110
             for (k in 0..2) {
-                val x = ((travel * 2 + k * 0.06f) % 1f) * (w + px(80f)) - px(40f)
+                val x = w * 0.52f + ((travel * 2 + k * 0.06f) % 1f) * (w * 0.5f + px(20f))
                 val y = h * 0.22f + px(9f) * k + px(3f) * sin(phase + k)
                 val flap = px(3.5f) * sin(phase * 4 + k)
                 canvas.drawLine(x - px(6f), y - flap, x, y, paint)

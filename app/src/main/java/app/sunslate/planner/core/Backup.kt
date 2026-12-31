@@ -69,7 +69,7 @@ object Backup {
         for (k in listOf("mondayFirst", "onboarded", "sound", "haptics", "morning", "evening")) (raw[k] as? Boolean)?.let { out[k] = it }
         for (k in listOf("morningAt", "eveningAt")) whole(raw[k])?.let { if (it in MINUTE) out[k] = it.toInt() }
         whole(raw["avatar"])?.let { if (it in -1L..30L) out["avatar"] = it.toInt() }
-        whole(raw["avatarColor"])?.let { if (it in 0L..5L) out["avatarColor"] = it.toInt() }
+        whole(raw["avatarColor"])?.let { if (it in 0L..7L) out["avatarColor"] = it.toInt() }
         whole(raw["remindEarly"])?.let { if (it in 0L..60L) out["remindEarly"] = it.toInt() }
         val from = whole(raw["workStart"])
         val to = whole(raw["workEnd"])
