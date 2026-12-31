@@ -147,7 +147,7 @@ class AvatarView(
         val cx = width / 2f
         val cy = height / 2f
         val outer = min(cx, cy)
-        val r = if (day != null) outer * 0.70f else outer
+        val r = if (day != null) outer * 0.68f else outer
         if (day != null) rays(canvas, cx, cy, outer)
 
         // Drawing "atop" the background circle keeps the edge smooth, which a clip would not.
@@ -162,6 +162,18 @@ class AvatarView(
                 canvas.translate(cx - r, cy - r)
                 canvas.scale(r / 50f, r / 50f) // the portrait is drawn on a 100 by 100 board
                 face(canvas)
+            }
+            initial == "☀" -> { // no name yet: a plain white sun, not the system's emoji
+                paint.color = Color.WHITE
+                canvas.drawCircle(cx, cy, r * 0.30f, paint)
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = r * 0.12f; paint.strokeCap = Paint.Cap.ROUND
+                for (i in 0 until 8) {
+                    val a = Math.toRadians(i * 45.0)
+                    val x = cos(a).toFloat() * r
+                    val y = sin(a).toFloat() * r
+                    canvas.drawLine(cx + x * 0.48f, cy + y * 0.48f, cx + x * 0.62f, cy + y * 0.62f, paint)
+                }
+                paint.style = Paint.Style.FILL
             }
             else -> {
                 paint.color = Color.WHITE; paint.textAlign = Paint.Align.CENTER
@@ -186,9 +198,9 @@ class AvatarView(
                 canvas.drawLine(cx + x * outer * from, cy + y * outer * from, cx + x * outer * to, cy + y * outer * to, paint)
             }
             val grown = (shine - i).coerceIn(0f, 1f)
-            if (grown > 0f) ray(0.81f, 0.81f + 0.12f * grown, 0.13f, R.color.accent)
+            if (grown > 0f) ray(0.80f, 0.80f + 0.13f * grown, 0.14f, R.color.accent)
             else if (i < planned) ray(0.82f, 0.86f, 0.11f, R.color.ray_waiting)
-            else ray(0.84f, 0.841f, 0.06f, R.color.line)
+            else ray(0.84f, 0.841f, 0.07f, R.color.line)
         }
         paint.style = Paint.Style.FILL
     }

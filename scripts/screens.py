@@ -149,7 +149,7 @@ tap("Today"); tap("Your profile"); shot("10-profile")
 scroll_to("Long hair"); tap("Long hair"); tap("Violet background"); shot("11-profile-chosen")
 for n, look in enumerate(("Beard and glasses", "Headphones", "Afro", "Braids", "Turban", "Ponytail")):
     scroll_to(look); adb("shell", "input", "swipe", "500", "700", "500", "1900"); time.sleep(1); shot(f"11b-look-{n}")
-tap("Surprise me"); shot("11c-surprise")
+scroll_to("Surprise me"); time.sleep(1); shot("11c-surprise")
 adb("shell", "input", "swipe", "500", "900", "500", "1900"); adb("shell", "input", "swipe", "500", "900", "500", "1900"); time.sleep(1)
 tap("Your name"); type_text("Thor"); shot("11d-typing"); hide_keyboard()
 shot("12-greeting")
