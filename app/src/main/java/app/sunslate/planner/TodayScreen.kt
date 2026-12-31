@@ -23,6 +23,8 @@ internal fun MainActivity.today() {
     val share = if (whole == 0) 0f else (mine.count { it.doneOn != null } + routine.count { today in it.done }).toFloat() / whole
     if (name.isNotEmpty()) body.addView(ui.text("$hello,", Type.DISPLAY), ui.lp(top = 4))
     body.addView(ui.row().apply {
+        // The name stays close under the greeting; the face hangs below it, clear of the words above.
+        if (name.isNotEmpty()) gravity = android.view.Gravity.TOP
         addView(ui.text(name.ifEmpty { hello }, Type.DISPLAY), ui.lp(0, -2, 1f))
         addView(avatarBadge(share), LinearLayout.LayoutParams(ui.dp(76), ui.dp(76)).apply { marginStart = ui.dp(10) })
     })
