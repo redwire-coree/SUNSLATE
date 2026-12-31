@@ -101,6 +101,24 @@ private fun MainActivity.pickDate(start: LocalDate?, onPick: (LocalDate) -> Unit
 
 private fun MainActivity.taskForm(form: LinearLayout, d: Dialog, name: EditText, t: Task?) {
     val today = LocalDate.now()
+    if (t == null) {
+        val understood = ui.text("Try typing: Call mom tomorrow 5pm", Type.SUPPORT, R.color.accent_text)
+        form.addView(understood, ui.lp(top = 6))
+        name.addTextChangedListener(object : android.text.TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
+            override fun afterTextChanged(s: android.text.Editable) {
+                val q = QuickAdd.parse(s.toString(), today)
+                val parts = listOfNotNull(
+                    q.day?.let { if (it == today) "Today" else if (it == today.plusDays(1)) "Tomorrow" else ui.date(it) },
+                    q.start?.let { "${ui.clock(it)}, with a reminder" },
+                )
+                understood.text = if (parts.isEmpty()) "Try typing: Call mom tomorrow 5pm" else "✓ Will set: " + parts.joinToString(" · ")
+            }
+        })
+    }
+    if (t != null && t.doneOn == null && Rules.canComplete(t, today))
+        form.addView(ui.button("Start focus") { d.dismiss(); openFocus(t) }, ui.lp(top = 10))
     var on: LocalDate? = if (t != null) t.day else newDate()
     val dates = ui.column()
     var shownDay = -1
@@ -188,17 +206,20 @@ private fun MainActivity.taskForm(form: LinearLayout, d: Dialog, name: EditText,
     form.addView(more)
 
     actions(form, d, t?.let { { store.delete("tasks", it.id) } }) {
-        val title = name.text.toString().trim()
-        val start = time()
-        val planned = on ?: if (start != null) today else null
+        val typed = name.text.toString().trim()
+        val quick = if (t == null) QuickAdd.parse(typed, today) else null
+        val title = quick?.title ?: typed
+        val start = quick?.start ?: time()
+        val planned = quick?.day ?: on ?: if (start != null) today else null
+        val reminding = remind.isChecked || quick?.start != null
         if (title.isEmpty()) return@actions "Give the task a title."
-        if (remind.isChecked && start == null) return@actions "Add a time to be reminded."
+        if (reminding && start == null) return@actions "Add a time to be reminded."
         val minutes = durations[length]
         val was = t?.priority ?: 0
         val priority = if (important.isChecked == (was >= 3)) was else if (important.isChecked) 3 else 0
         val task = Task(t?.id ?: Store.newId(), title, notes.text.toString(), priority, due, planned, start, minutes,
-            Repeat.entries[repeat], remind.isChecked, t?.doneOn, t?.created ?: today, t?.spawnedId)
-        if (remind.isChecked) askForNotifications()
+            Repeat.entries[repeat], reminding, t?.doneOn, t?.created ?: today, t?.spawnedId)
+        if (reminding) askForNotifications()
         val others = Planner.busy(planned ?: today, store.data.tasks.filter { it.id != task.id }, store.data.events)
         if (start != null && task.doneOn == null && Planner.conflicts(Slot(start, start + minutes), others) > 0) notice("Saved. It overlaps something else.")
         store.save(task)

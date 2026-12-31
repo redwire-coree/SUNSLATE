@@ -42,6 +42,20 @@ object Digest {
         return if (done == 0) null else Message("Everything is done", listOf("You finished ${count(done, "thing")} today. Rest well."))
     }
 
+    /** The one task to do now, and why it was chosen. */
+    fun pick(tasks: List<Task>, today: LocalDate, minute: Int): Pair<Task, String>? {
+        val open = tasks.filter { it.doneOn == null && (Rules.onDate(it, today) || Rules.needsAttention(it, today)) }
+        val late = open.filter { Rules.needsAttention(it, today) }
+        fun first(list: List<Task>, why: String) = list.minWithOrNull(
+            compareByDescending<Task> { it.priority }.thenBy { it.due ?: LocalDate.MAX }.thenBy { it.start ?: 1440 }.thenBy { it.created },
+        )?.let { it to why }
+        return first(open.filter { it.day == today && it.start != null && it.start in (minute - 30)..(minute + 60) }, "it is time")
+            ?: first(late, "waiting from before")
+            ?: first(open.filter { it.due == today }, "due today")
+            ?: first(open.filter { it.priority >= 3 }, "important")
+            ?: first(open, "next on your list")
+    }
+
     fun next(tasks: List<Task>, events: List<Event>, day: LocalDate, minute: Int): Next? =
         (events.filter { it.occursOn(day) && it.start >= minute }.map { Next(it.title, it.start) } +
             tasks.filter { it.doneOn == null && it.day == day && it.start != null && it.start >= minute }

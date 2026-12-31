@@ -57,22 +57,36 @@ internal fun MainActivity.today() {
             show(ui.item("Reminders are blocked", "Tap to allow notifications", highlight = true) { openNotificationSettings() }, "blocked", 12)
     }
     val minute = LocalTime.now().let { it.hour * 60 + it.minute }
-    Digest.next(s.tasks, events, today, minute)?.let { next ->
+    val focus = Focus(this)
+    val focusing = s.tasks.find { it.id == focus.task && it.doneOn == null }
+    val picked = focusing?.let { it to "focusing now" } ?: Digest.pick(s.tasks, today, minute)
+    picked?.let { (task, why) ->
         show(ui.card().apply {
             background = ui.shape(ui.color(R.color.accent), 28)
             val words = ui.column().apply {
-                addView(ui.text("Next up · ${Digest.wait(next.start - minute)}", Type.LABEL, R.color.on_accent))
-                addView(ui.text(next.title, Type.TITLE, R.color.on_accent), ui.lp(top = 4))
-                addView(ui.text(ui.clock(next.start), Type.STRONG, R.color.on_accent))
+                addView(ui.text("Do this now · $why", Type.LABEL, R.color.on_accent))
+                addView(ui.text(task.title, Type.TITLE, R.color.on_accent), ui.lp(top = 4))
+                task.start?.let { addView(ui.text(ui.clock(it), Type.STRONG, R.color.on_accent)) }
             }
-            val left = next.start - minute
+            val spent = focus.today()
             addView(ui.row().apply {
                 addView(words, ui.lp(0, -2, 1f))
-                // The ring fills over the last hour before it starts.
-                addView(SunRing(context, ((60 - left) / 60f).coerceIn(0.04f, 1f), if (left < 100) "${left}m" else "${left / 60}h", true, ui.fresh),
-                    LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)))
+                // Fills with focused minutes, towards two hours a day.
+                addView(SunRing(context, (spent / 120f).coerceAtMost(1f), "${spent}m", true, ui.fresh).apply {
+                    contentDescription = "$spent minutes focused today"
+                }, LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)))
             })
+            addView(ui.row().apply {
+                addView(ui.button(if (focusing != null) "Open timer" else "Start focus") { openFocus(task) }, ui.lp(0, -2, 1.4f))
+                addView(ui.button("Done") {
+                    if (focus.task == task.id) focus.finish()
+                    store.setDone(task.id, true) { celebrateFocus() }
+                }, ui.lp(0, -2, 1f).apply { marginStart = ui.dp(8) })
+            }, ui.lp(top = 14))
         }, "next", 12)
+    }
+    Digest.next(s.tasks.filter { it.id != picked?.first?.id }, events, today, minute)?.takeIf { it.start - minute <= 120 }?.let {
+        show(ui.item(it.title, "Next · ${Digest.wait(it.start - minute)} · ${ui.clock(it.start)}", highlight = true) { }, "soon", 10)
     }
 
     if (late.isNotEmpty()) {

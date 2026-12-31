@@ -14,7 +14,7 @@ import kotlin.math.sin
 private fun View.px(v: Float) = v * resources.displayMetrics.density
 
 /** A ring that sweeps round to its value, a small sun riding its tip, a figure in the middle. */
-class SunRing(c: Context, private val value: Float, private val label: String, private val onAccent: Boolean = false,
+class SunRing(c: Context, private var value: Float, private var label: String, private val onAccent: Boolean = false,
               private val animate: Boolean = true) : View(c) {
     private var at = if (animate && Motion.on) 0f else value
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND; textAlign = Paint.Align.CENTER }
@@ -22,7 +22,9 @@ class SunRing(c: Context, private val value: Float, private val label: String, p
         duration = 1000; startDelay = 180; interpolator = Motion.enter
         addUpdateListener { at = it.animatedValue as Float; invalidate() }
     }
+    var textSize = 13f
     init { contentDescription = label }
+    fun update(v: Float, l: String) { anim.cancel(); value = v; at = v; label = l; contentDescription = l; invalidate() }
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (at != value) anim.start() }
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
 
@@ -42,7 +44,7 @@ class SunRing(c: Context, private val value: Float, private val label: String, p
         val a = Math.toRadians(sweep - 90.0)
         canvas.drawCircle(cx + cos(a).toFloat() * r, cy + sin(a).toFloat() * r, px(6f), paint)
         paint.color = context.getColor(if (onAccent) R.color.on_accent else R.color.ink)
-        paint.textSize = px(13f); paint.typeface = Type.face(context, R.font.ui_semibold)
+        paint.textSize = px(textSize); paint.typeface = Type.face(context, R.font.ui_semibold)
         canvas.drawText(label, cx, cy - (paint.ascent() + paint.descent()) / 2, paint)
     }
 }

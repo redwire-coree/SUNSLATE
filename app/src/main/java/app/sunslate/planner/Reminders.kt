@@ -106,6 +106,14 @@ object Reminders {
             System.currentTimeMillis() + 10 * 60_000L, PendingIntent.getBroadcast(c, 0, i, FLAGS))
     }
 
+    /** Rings when a focus session ends, even with the app closed. Null cancels it. */
+    fun focusAlarm(c: Context, at: Long?, title: String = "") {
+        val alarms = c.getSystemService(AlarmManager::class.java)
+        val i = intent(c, "focus").putExtra("title", "Focus time is up").putExtra("text", title)
+        val pending = PendingIntent.getBroadcast(c, 0, i, FLAGS)
+        if (at == null) alarms.cancel(pending) else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pending)
+    }
+
     private fun builder(c: Context, channel: String, title: String, text: String) =
         Notification.Builder(c, channel).setSmallIcon(R.drawable.ic_stat).setColor(c.getColor(R.color.accent))
             .setContentTitle(title).setContentText(text).setAutoCancel(true)
