@@ -1,5 +1,5 @@
 name: Build APK
-on: { push: { branches: [main, v0.10] }, workflow_dispatch: {} }
+on: { push: { branches: [main, v0.11] }, workflow_dispatch: {} }
 permissions: { contents: write }
 jobs:
   build:
@@ -66,5 +66,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
-      - run: gh release create "v0.10.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.10.0 (test build ${{ github.run_number }})" --notes "Do this now, focus timer, type-to-schedule. Debug-signed test build." --target "$GITHUB_SHA"
+      - run: gh release create "v0.11.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.11.0 (test build ${{ github.run_number }})" --notes "Profile avatar beside the greeting. Debug-signed test build." --target "$GITHUB_SHA"
         env: { GH_TOKEN: "${{ github.token }}" }

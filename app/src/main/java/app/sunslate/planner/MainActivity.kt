@@ -365,6 +365,10 @@ class MainActivity : Activity() {
     override fun onActivityResult(request: Int, result: Int, data: Intent?) {
         val uri = data?.data ?: return
         if (result != RESULT_OK) return
+        if (request == 3) {
+            if (Profile.savePhoto(this, uri)) { render(); openProfile() } else notice("That picture could not be opened.")
+            return
+        }
         if (request == 1) {
             notice("Saving backup…")
             store.export { json ->

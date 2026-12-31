@@ -16,7 +16,16 @@ internal fun MainActivity.today() {
     val name = prefs.getString("name", "")!!
 
     body.addView(ui.text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), Type.SUPPORT, R.color.muted), ui.lp(top = 8))
-    body.addView(ui.text(if (name.isEmpty()) hello else "$hello,\n$name", Type.DISPLAY), ui.lp(top = 4))
+    // The sunrays around the face fill as today's list gets done.
+    val mine = store.data.tasks.filter { Rules.onDate(it, today) && it.doneOn == null || it.doneOn == today }
+    val routine = store.data.habits.filter { it.scheduledOn(today) }
+    val whole = mine.size + routine.size
+    val share = if (whole == 0) 0f else (mine.count { it.doneOn != null } + routine.count { today in it.done }).toFloat() / whole
+    if (name.isNotEmpty()) body.addView(ui.text("$hello,", Type.DISPLAY), ui.lp(top = 4))
+    body.addView(ui.row().apply {
+        addView(ui.text(name.ifEmpty { hello }, Type.DISPLAY), ui.lp(0, -2, 1f))
+        addView(avatarBadge(share), LinearLayout.LayoutParams(ui.dp(76), ui.dp(76)).apply { marginStart = ui.dp(10) })
+    })
 
     val late = s.tasks.filter { Rules.needsAttention(it, today) }.sortedBy { it.due ?: it.day }
     val lateIds = late.mapTo(HashSet()) { it.id }

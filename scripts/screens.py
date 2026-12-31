@@ -145,6 +145,12 @@ tap("Close"); shot("05-today-focusing")
 tap("Open timer"); tap("I finished it"); time.sleep(2); shot("06-finished")
 for name in ("Plan", "Habits", "Today"):
     tap(name); shot("07-" + name)
+tap("Today"); tap("Your profile"); shot("10-profile")
+tap("Long hair"); tap("Violet background"); shot("11-profile-chosen")
+tap("Your name"); type_text("Thor"); hide_keyboard()
+scroll_to("Done"); shot("12-greeting")
+tap("Your profile"); scroll_to("Use my photo"); time.sleep(2); shot("13-photo-picker")
+adb("shell", "input", "keyevent", "4"); time.sleep(2)
 check_crash()
 
 # The same screens with animation on, which is how a phone runs them.

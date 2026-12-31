@@ -18,13 +18,7 @@ import android.provider.Settings as AndroidSettings
 internal fun MainActivity.settings() {
     header("Settings", back = true)
     body.addView(ui.section("You"))
-    body.addView(ui.item("Name", prefs.getString("name", "")!!.ifEmpty { "Not set" } + " · used in the greeting") {
-        ui.sheet("Your name") { sheet, d ->
-            val name = ui.input("Preferred name", prefs.getString("name", "")!!)
-            sheet.addView(name, ui.lp(top = 14))
-            sheet.addView(ui.primary("Save") { prefs.edit().putString("name", name.text.toString().trim()).apply(); d.dismiss(); render() }, ui.lp(top = 16))
-        }
-    })
+    body.addView(ui.item("Profile", prefs.getString("name", "")!!.ifEmpty { "Add your name" } + " · your face and colour") { openProfile() })
     body.addView(ui.section("Planning"))
     body.addView(ui.item("Working hours", "${ui.clock(workStart)} – ${ui.clock(workEnd)} · used by Plan my day") {
         ui.sheet("Working hours") { sheet, d ->
