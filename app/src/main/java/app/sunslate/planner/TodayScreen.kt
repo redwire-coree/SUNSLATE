@@ -23,9 +23,9 @@ internal fun MainActivity.today() {
     if (name.isNotEmpty()) body.addView(ui.text("$hello,", Type.DISPLAY), ui.lp(top = 4))
     body.addView(ui.row().apply {
         val who = ui.text(name.ifEmpty { hello }, Type.DISPLAY)
-        who.maxWidth = resources.displayMetrics.widthPixels - ui.dp(122)
+        who.maxWidth = resources.displayMetrics.widthPixels - ui.dp(130)
         addView(who, LinearLayout.LayoutParams(-2, -2))
-        addView(avatarBadge(shining, mine.size + routine.size), LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)).apply { marginStart = ui.dp(8) })
+        addView(avatarBadge(shining, mine.size + routine.size), LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)).apply { marginStart = ui.dp(6) })
     })
 
     val late = s.tasks.filter { Rules.needsAttention(it, today) }.sortedBy { it.due ?: it.day }

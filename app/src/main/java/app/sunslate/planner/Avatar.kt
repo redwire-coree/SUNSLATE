@@ -102,8 +102,9 @@ class AvatarView(
     private var wink = false
     private val happy = day != null && day.second > 0 && day.first >= day.second
 
-    // Twelve places around the face; a fuller day than that is shown in proportion.
-    private val planned = min(day?.second ?: 0, 12)
+    private val ray = Path()
+
+    // Twelve rays; a fuller day than that is shown in proportion.
     private val finished = day?.let { (done, total) -> if (total <= 12) done else done * 12 / total } ?: 0
     private var shine = if (Motion.on) 0f else finished.toFloat()
     private val photo = if (look == Profile.PHOTO) BitmapFactory.decodeFile(Profile.file(c).path) else null
@@ -147,7 +148,7 @@ class AvatarView(
         val cx = width / 2f
         val cy = height / 2f
         val outer = min(cx, cy)
-        val r = if (day != null) outer * 0.68f else outer
+        val r = if (day != null) outer * 0.66f else outer
         if (day != null) rays(canvas, cx, cy, outer)
 
         // Drawing "atop" the background circle keeps the edge smooth, which a clip would not.
@@ -185,22 +186,27 @@ class AvatarView(
         canvas.restoreToCount(layer)
     }
 
-    /** Long orange for done, a short pale stub for still to do, a dot for a free place. */
+    /** A whole sun of twelve rays; each finished thing turns one of them bright and longer. */
     private fun rays(canvas: Canvas, cx: Float, cy: Float, outer: Float) {
-        paint.strokeCap = Paint.Cap.ROUND
-        paint.style = Paint.Style.STROKE
+        paint.style = Paint.Style.FILL_AND_STROKE
+        paint.strokeJoin = Paint.Join.ROUND
+        paint.strokeWidth = outer * 0.07f
         for (i in 0 until 12) {
             val a = Math.toRadians(i * 30.0 - 90)
             val x = cos(a).toFloat()
             val y = sin(a).toFloat()
-            fun ray(from: Float, to: Float, width: Float, color: Int) {
-                paint.strokeWidth = outer * width; paint.color = context.getColor(color)
-                canvas.drawLine(cx + x * outer * from, cy + y * outer * from, cx + x * outer * to, cy + y * outer * to, paint)
+            fun ray(base: Float, tip: Float, half: Float, color: Int) {
+                paint.color = context.getColor(color)
+                ray.reset()
+                ray.moveTo(cx + (x * base + y * half) * outer, cy + (y * base - x * half) * outer)
+                ray.lineTo(cx + x * tip * outer, cy + y * tip * outer)
+                ray.lineTo(cx + (x * base - y * half) * outer, cy + (y * base + x * half) * outer)
+                ray.close()
+                canvas.drawPath(ray, paint)
             }
             val grown = (shine - i).coerceIn(0f, 1f)
-            if (grown > 0f) ray(0.80f, 0.80f + 0.13f * grown, 0.14f, R.color.accent)
-            else if (i < planned) ray(0.82f, 0.86f, 0.11f, R.color.ray_waiting)
-            else ray(0.84f, 0.841f, 0.07f, R.color.line)
+            if (grown > 0f) ray(0.76f, 0.90f + 0.06f * grown, 0.105f, R.color.accent)
+            else ray(0.77f, 0.90f, 0.08f, R.color.ray_waiting)
         }
         paint.style = Paint.Style.FILL
     }
