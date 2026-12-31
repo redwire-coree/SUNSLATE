@@ -21,44 +21,17 @@ object Profile {
     const val INITIAL = -1
     const val PHOTO = -2
 
-    /** Background pairs: top and bottom of each gradient. */
-    val COLORS = listOf(
-        0xFFFFB25C.toInt() to 0xFFE8641E.toInt(), // sunrise
-        0xFFFF8FA3.toInt() to 0xFFD6336C.toInt(), // rose
-        0xFFB794F6.toInt() to 0xFF6741D9.toInt(), // violet
-        0xFF74C0FC.toInt() to 0xFF1C7ED6.toInt(), // sky
-        0xFF63E6BE.toInt() to 0xFF0C8F6A.toInt(), // mint
-        0xFF5C6B8A.toInt() to 0xFF1F2A44.toInt(), // night
-        0xFFFFE066.toInt() to 0xFFF59F00.toInt(), // gold
-        0xFFFFA8A8.toInt() to 0xFFF03E3E.toInt(), // coral
-    )
     val COLOR_NAMES = listOf("Sunrise", "Rose", "Violet", "Sky", "Mint", "Night", "Gold", "Coral")
 
-    /** skin, hair, shirt, hairstyle, glasses, beard */
-    class Look(val name: String, val skin: Long, val hair: Long, val shirt: Long, val style: Int, val glasses: Boolean = false, val beard: Boolean = false)
-
+    /** Names in saved order; the drawing for each sits at the same index in AvatarArt. */
     val LOOKS = listOf(
-        Look("Short hair", 0xFFF1C27D, 0xFF2B1B12, 0xFF2F3E66, 0),
-        Look("Spiky hair", 0xFFE0AC69, 0xFF1A1210, 0xFF2B8A3E, 1),
-        Look("Curly hair", 0xFF8D5524, 0xFF1B120E, 0xFFF59F00, 2),
-        Look("Beard and glasses", 0xFFD99F6C, 0xFF3A2418, 0xFF495057, 0, glasses = true, beard = true),
-        Look("Long hair", 0xFFF3CBA0, 0xFF3B2314, 0xFF9C36B5, 3),
-        Look("Hair bun", 0xFFC68642, 0xFF1F1410, 0xFFE03131, 4),
-        Look("Bob and glasses", 0xFFFFDBAC, 0xFF7A3E1D, 0xFF1971C2, 5, glasses = true),
-        Look("Headscarf", 0xFFE8B98A, 0xFF0B7285, 0xFF0B7285, 6),
-        Look("Cap", 0xFFB97A4B, 0xFF1C1C1C, 0xFF364FC7, 7),
-        Look("Turban", 0xFFD9A066, 0xFF2A1A12, 0xFF343A40, 8, beard = true),
-        Look("Headphones", 0xFFF1C27D, 0xFF4A2C1A, 0xFF212529, 9),
-        Look("Ponytail", 0xFFE0AC69, 0xFF6B3A1F, 0xFF0CA678, 10),
-        Look("Afro", 0xFF7A4A28, 0xFF17100C, 0xFFE8590C, 11),
-        Look("Side part and glasses", 0xFFFFDBAC, 0xFFC98A2E, 0xFF5F3DC4, 12, glasses = true),
-        Look("Braids", 0xFFC68642, 0xFF241610, 0xFFD6336C, 13),
-        Look("Shaved head and beard", 0xFFA86B3C, 0xFF21140D, 0xFF2B8A3E, 14, beard = true),
+        "Short hair", "Spiky hair", "Curly hair", "Beard and glasses", "Long hair", "Hair bun", "Bob and glasses", "Headscarf",
+        "Cap", "Turban", "Headphones", "Ponytail", "Afro", "Side part and glasses", "Braids", "Shaved head and beard",
     )
 
     private fun prefs(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun look(c: Context) = prefs(c).getInt("avatar", INITIAL)
-    fun color(c: Context) = prefs(c).getInt("avatarColor", 0).coerceIn(0, COLORS.lastIndex)
+    fun color(c: Context) = prefs(c).getInt("avatarColor", 0).coerceIn(0, AvatarArt.backgrounds.lastIndex)
     fun set(c: Context, key: String, value: Int) = prefs(c).edit().putInt(key, value).apply()
     fun file(c: Context) = File(c.filesDir, "avatar.jpg")
 
