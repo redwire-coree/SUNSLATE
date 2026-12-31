@@ -5,6 +5,7 @@
     <color name="ink">#3A200E</color>
     <color name="muted">#7A604B</color>
     <color name="line">#EFE0CC</color>
+    <color name="ray_waiting">#F6C99B</color>
     <color name="accent">#E97825</color>
     <color name="accent_soft">#FCE8D4</color>
     <color name="accent_text">#9C480A</color>

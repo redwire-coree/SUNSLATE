@@ -85,7 +85,18 @@ class MainActivity : Activity() {
             if (tab == TABS[i]) scroll.smoothScrollTo(0, 0) else go(TABS[i])
         }
         val bar = topBar()
-        scroll.setOnScrollChangeListener { _, _, y, _, _ -> signature?.appear(); bar.elevation = if (y > ui.dp(4)) ui.dp(6).toFloat() else 0f }
+        // The add button steps aside while reading down the page and comes back on the way up.
+        var tucked = false
+        scroll.setOnScrollChangeListener { _, _, y, _, was ->
+            signature?.appear(); bar.elevation = if (y > ui.dp(4)) ui.dp(6).toFloat() else 0f
+            val hide = when { y < ui.dp(24) || y < was - ui.dp(2) -> false; y > was + ui.dp(2) -> true; else -> tucked }
+            if (hide != tucked) {
+                tucked = hide
+                for (v in listOf(add, halo)) v.animate().translationY(if (hide) ui.dp(110).toFloat() else 0f)
+                    .alpha(if (hide) 0f else 1f).setDuration(if (Motion.on) 260 else 0).start()
+                add.isEnabled = !hide
+            }
+        }
         shell = ui.column()
         shell.addView(bar)
         shell.addView(content, ui.lp(-1, 0, 1f))

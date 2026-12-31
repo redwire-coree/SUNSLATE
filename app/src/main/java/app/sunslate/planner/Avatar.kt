@@ -83,54 +83,84 @@ object Profile {
     }.isSuccess
 }
 
+/** One flat shape, parsed once. [stroke] is zero for a filled shape. */
+private class Shape(val color: Int, val stroke: Float, val path: Path)
+
+private val parsed = HashMap<String, Shape>()
+
+/** Reads "#colour[@stroke]|M x y L x y C x y x y x y Q x y x y Z". */
+private fun shape(spec: String) = parsed.getOrPut(spec) {
+    val (style, data) = spec.split('|')
+    val parts = style.split('@')
+    val path = Path()
+    val t = data.split(' ')
+    var i = 0
+    var command = ""
+    fun next() = t[i++].toFloat()
+    while (i < t.size) {
+        if (t[i][0].isLetter()) command = t[i++]
+        when (command) {
+            "M" -> path.moveTo(next(), next())
+            "L" -> path.lineTo(next(), next())
+            "Q" -> path.quadTo(next(), next(), next(), next())
+            "C" -> path.cubicTo(next(), next(), next(), next(), next(), next())
+            else -> path.close()
+        }
+    }
+    Shape(Color.parseColor(parts[0]), parts.getOrNull(1)?.toFloat() ?: 0f, path)
+}
+
 /**
- * A shaded portrait on a colour, drawn in code. It blinks, breathes, glances about and winks when tapped.
- * With [progress] set, a ring around it fills as the day gets done, and a finished day makes it beam.
+ * A flat cartoon face on one bold colour. It blinks, glances about and winks when tapped.
+ * With [day] set (done to planned), one sun ray shines around it for each thing finished today.
  */
 class AvatarView(
     c: Context,
     private val look: Int,
     private val color: Int,
     private val initial: String,
-    private val progress: Float? = null,
+    private val day: Pair<Int, Int>? = null,
     private val alive: Boolean = false,
 ) : View(c) {
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val path = Path()
+    private val atop = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
     private var blink = 1f
     private var gaze = 0f
-    private var breath = 0f
     private var wink = false
-    private val happy = progress != null && progress >= 1f
-    private var lit = if (Motion.on && progress != null) 0f else progress ?: 0f
+    private val happy = day != null && day.second > 0 && day.first >= day.second
+
+    // Twelve places around the face; a fuller day than that is shown in proportion.
+    private val planned = min(day?.second ?: 0, 12)
+    private val finished = day?.let { (done, total) -> if (total <= 12) done else done * 12 / total } ?: 0
+    private var shine = if (Motion.on) 0f else finished.toFloat()
     private val photo = if (look == Profile.PHOTO) BitmapFactory.decodeFile(Profile.file(c).path) else null
-    private val fill = ValueAnimator.ofFloat(0f, progress ?: 0f).apply {
-        duration = 900; startDelay = 250; addUpdateListener { lit = it.animatedValue as Float; invalidate() }
+    private val rise = ValueAnimator.ofFloat(0f, finished.toFloat()).apply {
+        duration = 260L + 110L * finished; startDelay = 250
+        addUpdateListener { shine = it.animatedValue as Float; invalidate() }
     }
     private val life = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 7200; repeatCount = ValueAnimator.INFINITE
         interpolator = android.view.animation.LinearInterpolator()
         addUpdateListener {
             val t = it.animatedValue as Float
-            breath = sin(t * Math.PI * 4).toFloat()
-            blink = 1f
+            var lid = 1f
             for (at in floatArrayOf(0.22f, 0.68f, 0.72f)) {
                 val d = kotlin.math.abs(t - at)
-                if (d < 0.015f) blink = (d / 0.015f).coerceAtLeast(0.12f)
+                if (d < 0.015f) lid = (d / 0.015f).coerceAtLeast(0.12f)
             }
-            gaze = when { t in 0.40f..0.50f -> -1f; t in 0.50f..0.58f -> 1f; else -> 0f }
-            invalidate()
+            val side = when { t in 0.40f..0.50f -> -1f; t in 0.50f..0.58f -> 1f; else -> 0f }
+            if (lid != blink || side != gaze) { blink = lid; gaze = side; invalidate() }
         }
     }
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         if (!Motion.on) return
-        if (progress != null && lit != progress) fill.start()
+        if (finished > 0 && shine != finished.toFloat()) rise.start()
         if (alive && look >= 0) life.start()
     }
 
-    override fun onDetachedFromWindow() { fill.cancel(); life.cancel(); super.onDetachedFromWindow() }
+    override fun onDetachedFromWindow() { rise.cancel(); life.cancel(); super.onDetachedFromWindow() }
 
     /** A quick wink and hop. */
     fun greet() {
@@ -144,34 +174,21 @@ class AvatarView(
         val cx = width / 2f
         val cy = height / 2f
         val outer = min(cx, cy)
-        val r = if (progress != null) outer * 0.82f else outer
-        if (progress != null) {
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = outer * 0.09f; paint.strokeCap = Paint.Cap.ROUND
-            val rr = outer - paint.strokeWidth / 2
-            paint.color = context.getColor(R.color.line)
-            canvas.drawCircle(cx, cy, rr, paint)
-            paint.color = context.getColor(R.color.accent)
-            canvas.drawArc(cx - rr, cy - rr, cx + rr, cy + rr, -90f, 360f * lit.coerceIn(0f, 1f), false, paint)
-            paint.style = Paint.Style.FILL
-        }
-        canvas.save()
-        path.reset(); path.addCircle(cx, cy, r, Path.Direction.CW)
-        canvas.clipPath(path)
-        val (top, bottom) = Profile.COLORS[color]
-        paint.color = Color.BLACK
-        paint.shader = LinearGradient(cx - r, cy - r, cx + r, cy + r, top, bottom, Shader.TileMode.CLAMP)
-        canvas.drawRect(cx - r, cy - r, cx + r, cy + r, paint)
-        paint.shader = null
+        val r = if (day != null) outer * 0.70f else outer
+        if (day != null) rays(canvas, cx, cy, outer)
+
+        // Drawing "atop" the background circle keeps the edge smooth, which a clip would not.
+        val layer = canvas.saveLayer(cx - r, cy - r, cx + r, cy + r, null)
+        paint.style = Paint.Style.FILL
+        paint.color = AvatarArt.backgrounds[color]
+        canvas.drawCircle(cx, cy, r, paint)
+        paint.xfermode = atop
         when {
             photo != null -> canvas.drawBitmap(photo, null, RectF(cx - r, cy - r, cx + r, cy + r), paint.apply { isFilterBitmap = true })
             look in Profile.LOOKS.indices -> {
                 canvas.translate(cx - r, cy - r)
                 canvas.scale(r / 50f, r / 50f) // the portrait is drawn on a 100 by 100 board
-                backdrop(canvas)
-                // Small faces are drawn a little closer so the eyes still read.
-                val zoom = if (width < 60 * resources.displayMetrics.density) 1.14f else 1f
-                canvas.scale(zoom, zoom, 50f, 52f)
-                face(canvas, Profile.LOOKS[look])
+                face(canvas)
             }
             else -> {
                 paint.color = Color.WHITE; paint.textAlign = Paint.Align.CENTER
@@ -179,163 +196,72 @@ class AvatarView(
                 canvas.drawText(initial, cx, cy - (paint.ascent() + paint.descent()) / 2, paint)
             }
         }
-        canvas.restore()
+        paint.xfermode = null
+        canvas.restoreToCount(layer)
     }
 
-    /** A soft light, a low sun and three rays: the Sunslate sunrise behind every face. */
-    private fun backdrop(canvas: Canvas) {
-        paint.color = Color.BLACK
-        paint.shader = RadialGradient(30f, 22f, 60f, 0x66FFFFFF, 0x00FFFFFF, Shader.TileMode.CLAMP)
-        canvas.drawRect(0f, 0f, 100f, 100f, paint)
-        paint.shader = null
-        paint.color = 0x2EFFFFFF
-        canvas.drawCircle(50f, 52f, 40f, paint)
-        paint.color = 0x55FFFFFF; paint.style = Paint.Style.STROKE; paint.strokeWidth = 2.6f; paint.strokeCap = Paint.Cap.ROUND
-        for (deg in intArrayOf(-160, -135, -45, -20)) {
-            val a = Math.toRadians(deg.toDouble())
-            val far = 46f + breath
-            canvas.drawLine(50f + cos(a).toFloat() * 42f, 52f + sin(a).toFloat() * 42f, 50f + cos(a).toFloat() * far, 52f + sin(a).toFloat() * far, paint)
+    /** Long orange for done, a short pale stub for still to do, a dot for a free place. */
+    private fun rays(canvas: Canvas, cx: Float, cy: Float, outer: Float) {
+        paint.strokeCap = Paint.Cap.ROUND
+        paint.style = Paint.Style.STROKE
+        for (i in 0 until 12) {
+            val a = Math.toRadians(i * 30.0 - 90)
+            val x = cos(a).toFloat()
+            val y = sin(a).toFloat()
+            fun ray(from: Float, to: Float, width: Float, color: Int) {
+                paint.strokeWidth = outer * width; paint.color = context.getColor(color)
+                canvas.drawLine(cx + x * outer * from, cy + y * outer * from, cx + x * outer * to, cy + y * outer * to, paint)
+            }
+            val grown = (shine - i).coerceIn(0f, 1f)
+            if (grown > 0f) ray(0.81f, 0.81f + 0.12f * grown, 0.13f, R.color.accent)
+            else if (i < planned) ray(0.82f, 0.86f, 0.11f, R.color.ray_waiting)
+            else ray(0.84f, 0.841f, 0.06f, R.color.line)
         }
         paint.style = Paint.Style.FILL
     }
 
-    private fun shade(color: Long, by: Float): Int {
-        val v = color.toInt()
-        fun part(x: Int) = if (by >= 0) (x + (255 - x) * by).toInt() else (x * (1 + by)).toInt()
-        return Color.argb(Color.alpha(v), part(Color.red(v)), part(Color.green(v)), part(Color.blue(v)))
-    }
-
-    /** Paint lit from the upper left, which gives flat shapes some volume. */
-    private fun lit(color: Long, top: Float, bottom: Float) {
-        paint.color = Color.BLACK
-        paint.shader = LinearGradient(25f, top, 75f, bottom, shade(color, 0.16f), shade(color, -0.14f), Shader.TileMode.CLAMP)
-    }
-
-    private fun face(canvas: Canvas, k: Profile.Look) {
-        fun flat(color: Int) { paint.shader = null; paint.color = color }
-        fun oval(l: Float, t: Float, r: Float, b: Float, color: Long) { flat(color.toInt()); canvas.drawOval(l, t, r, b, paint) }
-        fun box(l: Float, t: Float, r: Float, b: Float, round: Float, color: Long) { lit(color, t, b); canvas.drawRoundRect(l, t, r, b, round, round, paint); paint.shader = null }
-        fun ball(l: Float, t: Float, r: Float, b: Float, color: Long) { lit(color, t, b); canvas.drawOval(l, t, r, b, paint); paint.shader = null }
-        fun cap(l: Float, t: Float, r: Float, b: Float, from: Float, sweep: Float, color: Long) { lit(color, t, b); canvas.drawArc(l, t, r, b, from, sweep, false, paint); paint.shader = null }
-        fun line(width: Float, color: Int) { flat(color); paint.style = Paint.Style.STROKE; paint.strokeWidth = width; paint.strokeCap = Paint.Cap.ROUND }
-        fun shape(color: Long, vararg c: Float) { // a closed run of curves: start, then control and end pairs
-            path.reset(); path.moveTo(c[0], c[1])
-            var i = 2
-            while (i + 3 < c.size) { path.quadTo(c[i], c[i + 1], c[i + 2], c[i + 3]); i += 4 }
-            path.close(); lit(color, 15f, 70f); canvas.drawPath(path, paint); paint.shader = null
+    private fun face(canvas: Canvas) {
+        fun draw(specs: List<String>) = specs.forEach {
+            val s = shape(it)
+            paint.color = s.color
+            if (s.stroke > 0f) {
+                paint.style = Paint.Style.STROKE; paint.strokeWidth = s.stroke
+                paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
+            } else paint.style = Paint.Style.FILL
+            canvas.drawPath(s.path, paint)
         }
-        val ink = 0xFF2A1A12.toInt()
-        val bob = breath * 0.7f
-
-        // shoulders stay still; the head rides the breath
-        ball(14f, 72f - bob * 0.4f, 86f, 134f, k.shirt)
-        flat(shade(k.shirt, 0.35f)); canvas.drawArc(39f, 66f, 61f, 82f - bob * 0.4f, 0f, 180f, false, paint)
-        canvas.save()
-        canvas.translate(0f, bob)
-        // behind the head
-        when (k.style) {
-            3 -> box(23f, 22f, 77f, 84f, 24f, k.hair)
-            4 -> ball(37f, 6f, 63f, 30f, k.hair)
-            5 -> box(21f, 22f, 79f, 68f, 22f, k.hair)
-            6 -> box(20f, 16f, 80f, 86f, 29f, k.hair)
-            10 -> { shape(k.hair, 62f, 24f, 92f, 24f, 84f, 66f, 80f, 74f, 74f, 56f, 70f, 40f, 62f, 24f); ball(62f, 25f, 72f, 35f, 0xFFFFD43B) }
-            11 -> { ball(16f, 8f, 84f, 70f, k.hair); for ((x, y) in listOf(20f to 40f, 24f to 24f, 36f to 13f, 50f to 9f, 64f to 13f, 76f to 24f, 80f to 40f)) ball(x - 9, y - 9, x + 9, y + 9, k.hair) }
-            13 -> for (side in floatArrayOf(25f, 75f)) { for (n in 0..3) ball(side - 6, 46f + n * 9, side + 6, 58f + n * 9, k.hair); ball(side - 3.5f, 82f, side + 3.5f, 89f, 0xFFFFD43B) }
-        }
-        // neck and its shadow
-        box(42f, 58f, 58f, 77f, 7f, k.skin)
-        flat(0x26000000); canvas.drawArc(41f, 58f, 59f, 73f, 0f, 180f, false, paint)
-        if (k.style != 6) for (x in floatArrayOf(28.5f, 71.5f)) {
-            ball(x - 5, 40f, x + 5, 53f, k.skin)
-            oval(x - 2, 43.5f, x + 2, 49.5f, 0x22000000)
-        }
-        ball(29f, 22f, 71f, 69f, k.skin)
-        if (k.style == 4 || k.style == 10) for (x in floatArrayOf(27.5f, 72.5f)) oval(x - 2, 52f, x + 2, 56f, 0xFFFFD43B)
-        if (k.beard) {
-            shape(k.hair, 29f, 45f, 29f, 76f, 50f, 74f, 71f, 76f, 71f, 45f, 66f, 58f, 58f, 55f, 50f, 51f, 42f, 55f, 34f, 58f, 29f, 45f)
-            oval(42f, 55f, 58f, 64f, k.skin)
-        }
-        // hair and headwear
-        when (k.style) {
-            0 -> { shape(k.hair, 28f, 44f, 24f, 16f, 50f, 17f, 76f, 16f, 72f, 44f, 69f, 30f, 60f, 29f, 46f, 36f, 33f, 33f, 30f, 36f, 28f, 44f) }
-            1 -> {
-                flat(Color.BLACK); path.reset(); path.moveTo(29f, 42f)
-                val tips = floatArrayOf(26f, 24f, 35f, 27f, 38f, 10f, 48f, 22f, 58f, 7f, 62f, 23f, 77f, 17f, 71f, 42f, 66f, 31f, 50f, 33f, 34f, 31f)
-                var i = 0; while (i < tips.size) { path.lineTo(tips[i], tips[i + 1]); i += 2 }
-                path.close(); lit(k.hair, 8f, 45f); canvas.drawPath(path, paint); paint.shader = null
-            }
-            2 -> for ((x, y) in listOf(31f to 37f, 33f to 27f, 42f to 20f, 53f to 18f, 63f to 22f, 69f to 31f, 70f to 41f, 30f to 46f, 45f to 27f, 56f to 26f)) ball(x - 8, y - 8, x + 8, y + 8, k.hair)
-            3, 5 -> shape(k.hair, 28f, 48f, 24f, 15f, 52f, 17f, 78f, 16f, 72f, 48f, 68f, 30f, 61f, 26f, 48f, 42f, 30f, 38f, 29f, 40f, 28f, 48f)
-            4 -> shape(k.hair, 28f, 45f, 24f, 16f, 50f, 17f, 76f, 16f, 72f, 45f, 68f, 28f, 50f, 29f, 32f, 28f, 28f, 45f)
-            6 -> { line(8.5f, shade(k.hair, -0.05f)); canvas.drawOval(28f, 21f, 72f, 70f, paint); paint.style = Paint.Style.FILL; cap(27f, 17f, 73f, 46f, 180f, 180f, k.hair) }
-            7 -> { cap(27f, 14f, 73f, 56f, 180f, 180f, 0xFFFFD43B); box(27f, 32f, 84f, 39f, 3.5f, 0xFFF08C00); ball(47f, 12f, 53f, 18f, 0xFFF08C00) }
-            8 -> {
-                cap(24f, 7f, 76f, 64f, 180f, 180f, 0xFFF76707)
-                line(1.8f, 0xFFD9480F.toInt())
-                canvas.drawLine(27f, 33f, 60f, 11f, paint); canvas.drawLine(34f, 35f, 70f, 17f, paint); canvas.drawLine(48f, 35f, 74f, 25f, paint)
-                paint.style = Paint.Style.FILL
-                ball(47f, 8f, 54f, 15f, 0xFFFFD43B)
-            }
-            9 -> {
-                shape(k.hair, 29f, 43f, 26f, 17f, 50f, 18f, 74f, 17f, 71f, 43f, 66f, 30f, 50f, 31f, 34f, 30f, 29f, 43f)
-                line(4.5f, 0xFF212529.toInt()); canvas.drawArc(25f, 15f, 75f, 66f, 185f, 170f, false, paint); paint.style = Paint.Style.FILL
-                box(21f, 38f, 31f, 56f, 5f, 0xFFE8641E); box(69f, 38f, 79f, 56f, 5f, 0xFFE8641E)
-            }
-            10 -> shape(k.hair, 29f, 44f, 25f, 17f, 50f, 17f, 75f, 17f, 71f, 40f, 62f, 25f, 46f, 31f, 32f, 34f, 29f, 44f)
-            11 -> shape(k.hair, 29f, 40f, 30f, 20f, 50f, 20f, 70f, 20f, 71f, 40f, 62f, 29f, 50f, 30f, 36f, 29f, 29f, 40f)
-            12 -> shape(k.hair, 28f, 46f, 22f, 12f, 54f, 14f, 80f, 15f, 72f, 46f, 70f, 32f, 62f, 25f, 46f, 36f, 36f, 27f, 30f, 32f, 28f, 46f)
-            13 -> shape(k.hair, 28f, 46f, 25f, 16f, 50f, 17f, 75f, 16f, 72f, 46f, 66f, 29f, 50f, 25f, 34f, 29f, 28f, 46f)
-            14 -> { flat(0x33000000); canvas.drawArc(29f, 22f, 71f, 60f, 190f, 160f, false, paint) }
-        }
-        // a glint on the hair
-        if (k.style !in intArrayOf(6, 7, 8, 14)) { line(2.2f, 0x40FFFFFF); canvas.drawArc(34f, 21f, 66f, 44f, 215f, 50f, false, paint); paint.style = Paint.Style.FILL }
-
-        // brows, eyes, nose, cheeks, mouth
-        val brow = if (k.style == 14) ink else shade(k.hair, -0.1f)
-        line(1.9f, brow)
-        val raise = if (happy || wink) -1.2f else 0f
-        canvas.drawArc(36f, 37f + raise, 47f, 43f + raise, 215f, 110f, false, paint)
-        canvas.drawArc(53f, 37f + raise, 64f, 43f + raise, 215f, 110f, false, paint)
+        draw(AvatarArt.under[look])
+        eye(canvas, 40f, happy)
+        eye(canvas, 60f, happy || wink)
+        draw(if (happy || wink) AvatarArt.wide[look] else AvatarArt.calm[look])
+        draw(AvatarArt.over[look])
         paint.style = Paint.Style.FILL
-        fun eye(x: Float, shut: Boolean) {
-            if (happy || shut) { // a smiling closed eye
-                line(2.1f, ink); canvas.drawArc(x - 4, 44f, x + 4, 50f, 200f, 140f, false, paint); paint.style = Paint.Style.FILL
-                return
-            }
-            val h = 4.3f * blink
-            oval(x - 4.3f, 46f - h, x + 4.3f, 46f + h, 0xFFFFFFFF)
-            oval(x - 2.7f + gaze, 46f - min(h, 3f), x + 2.7f + gaze, 46f + min(h, 3f), 0xFF3B2314)
-            if (blink > 0.6f) { oval(x - 0.2f + gaze, 43.9f, x + 2f + gaze, 46.1f, 0xFFFFFFFF) }
+    }
+
+    private fun eye(canvas: Canvas, x: Float, shut: Boolean) {
+        val ink = 0xFF33201C.toInt()
+        if (shut) { // a smiling closed eye
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.strokeCap = Paint.Cap.ROUND; paint.color = ink
+            canvas.drawArc(x - 5, 45f, x + 5, 53f, 200f, 140f, false, paint)
+            return
         }
-        eye(41.5f, false); eye(58.5f, wink)
-        line(1.6f, 0x40000000); canvas.drawArc(46.5f, 46f, 53.5f, 54f, 40f, 100f, false, paint); paint.style = Paint.Style.FILL
-        oval(32.5f, 51f, 40.5f, 56f, 0x4DFF5C6C); oval(59.5f, 51f, 67.5f, 56f, 0x4DFF5C6C)
-        if (happy) { // a wide open smile
-            flat(0xFF7A1F1F.toInt()); canvas.drawArc(41f, 50f, 59f, 66f, 0f, 180f, true, paint)
-            flat(Color.WHITE); canvas.drawRect(43f, 58f, 57f, 60f, paint)
-            oval(45f, 61f, 55f, 65.5f, 0xFFFF7B7B)
-        } else {
-            line(2.3f, if (k.beard) 0xFF5A1E12.toInt() else ink)
-            canvas.drawArc(42.5f, 50f, 57.5f, 61f, 30f, 120f, false, paint); paint.style = Paint.Style.FILL
+        paint.style = Paint.Style.FILL
+        fun oval(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {
+            paint.color = color; canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, paint)
         }
-        if (k.glasses) {
-            flat(0x22FFFFFF); canvas.drawCircle(41.5f, 46f, 7.6f, paint); canvas.drawCircle(58.5f, 46f, 7.6f, paint)
-            line(1.8f, ink)
-            canvas.drawCircle(41.5f, 46f, 7.6f, paint); canvas.drawCircle(58.5f, 46f, 7.6f, paint)
-            canvas.drawLine(49.1f, 45f, 50.9f, 45f, paint)
-            canvas.drawLine(34f, 45f, 29.5f, 43f, paint); canvas.drawLine(66f, 45f, 70.5f, 43f, paint)
-            paint.style = Paint.Style.FILL
-        }
-        canvas.restore()
-        paint.shader = null; paint.style = Paint.Style.FILL; paint.color = Color.BLACK
+        val inward = if (x < 50) 0.6f else -0.6f
+        oval(x, 47.5f, 6f, 7f * blink, Color.WHITE)
+        oval(x + inward + gaze, 48.2f, 4.1f, min(4.9f, 7f * blink), ink)
+        if (blink > 0.6f) oval(x + 1.9f + gaze, 46.2f, 1.6f, 1.6f, Color.WHITE)
     }
 }
 
 private fun MainActivity.initial() = prefs.getString("name", "")!!.trim().let { if (it.isEmpty()) "☀" else String(Character.toChars(it.codePointAt(0))).uppercase() }
 
 /** The avatar as it sits beside the greeting; a tap opens the profile. */
-internal fun MainActivity.avatarBadge(share: Float): View = AvatarView(this, Profile.look(this), Profile.color(this), initial(), share, alive = true).apply {
+internal fun MainActivity.avatarBadge(done: Int, total: Int): View = AvatarView(this, Profile.look(this), Profile.color(this), initial(), done to total, alive = true).apply {
     contentDescription = "Your profile"
+    if (total > 0 && Build.VERSION.SDK_INT >= 30) stateDescription = "$done of $total done today"
     isClickable = true; isFocusable = true
     setOnClickListener { Feedback.tap(this); greet(); postDelayed({ openProfile() }, if (Motion.on) 260L else 0L) }
     Motion.pressable(this, 0.92f)
@@ -345,34 +271,45 @@ internal fun MainActivity.avatarBadge(share: Float): View = AvatarView(this, Pro
     }
 }
 
-/** Name, colour and face in one place, with a large live preview. Every choice applies at once. */
+internal fun greeting() = when (java.time.LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
+
+/** Name, face and colour in one place, with a large live preview. Every choice applies at once. */
 internal fun MainActivity.openProfile() {
     val d = ui.sheet("Your profile") { sheet, d ->
         val preview = LinearLayout(this).apply { gravity = Gravity.CENTER }
+        var face: AvatarView? = null
         fun showPreview() {
             preview.removeAllViews()
-            val face = AvatarView(this, Profile.look(this), Profile.color(this), initial(), alive = true)
-            face.setOnClickListener { face.greet() }
-            preview.addView(face, LinearLayout.LayoutParams(ui.dp(144), ui.dp(144)))
-            if (Motion.on) { face.scaleX = 0.8f; face.scaleY = 0.8f; face.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(Motion.spring).start() }
+            val v = AvatarView(this, Profile.look(this), Profile.color(this), initial(), alive = true)
+            v.setOnClickListener { v.greet() }
+            preview.addView(v, LinearLayout.LayoutParams(ui.dp(132), ui.dp(132)))
+            if (Motion.on) { v.scaleX = 0.8f; v.scaleY = 0.8f; v.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(Motion.spring).start() }
+            face = v
+        }
+        val hello = ui.text("", Type.TITLE).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+        fun sayHello(typed: Boolean) {
+            val name = prefs.getString("name", "")!!
+            hello.text = if (name.isEmpty()) "What should I call you?" else "${greeting()}, $name!"
+            if (typed && Motion.on) { hello.scaleX = 1.06f; hello.scaleY = 1.06f; hello.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(Motion.spring).start() }
         }
         val grid = ui.column()
         val colors = ui.row()
         fun choices() {
             colors.removeAllViews(); grid.removeAllViews()
-            Profile.COLORS.forEachIndexed { i, (top, bottom) ->
+            AvatarArt.backgrounds.forEachIndexed { i, tint ->
                 val dot = View(this).apply {
-                    background = android.graphics.drawable.GradientDrawable(android.graphics.drawable.GradientDrawable.Orientation.TL_BR, intArrayOf(top, bottom)).apply {
+                    background = android.graphics.drawable.GradientDrawable().apply {
                         shape = android.graphics.drawable.GradientDrawable.OVAL
-                        if (i == Profile.color(context)) setStroke(ui.dp(3), ui.color(R.color.ink))
+                        setColor(tint)
+                        if (i == Profile.color(this@openProfile)) setStroke(ui.dp(3), ui.color(R.color.ink))
                     }
                     contentDescription = Profile.COLOR_NAMES[i] + " background"
-                    setOnClickListener { Profile.set(context, "avatarColor", i); Feedback.tap(this); showPreview(); choices() }
+                    setOnClickListener { Profile.set(this@openProfile, "avatarColor", i); Feedback.tap(this); showPreview(); choices() }
                 }
                 colors.addView(LinearLayout(this).apply { gravity = Gravity.CENTER; addView(dot, LinearLayout.LayoutParams(ui.dp(30), ui.dp(30))) },
                     LinearLayout.LayoutParams(0, ui.dp(48), 1f))
             }
-            val all = listOf(Profile.INITIAL) + Profile.LOOKS.indices + Profile.PHOTO
+            val all = Profile.LOOKS.indices + Profile.INITIAL + Profile.PHOTO
             all.chunked(4).forEach { four ->
                 val row = ui.row()
                 four.forEach { i ->
@@ -381,39 +318,58 @@ internal fun MainActivity.openProfile() {
                     val view: View = if (i == Profile.PHOTO) ui.text(if (chosen) "Change\nphoto" else "My\nphoto", Type.LABEL, R.color.accent_text).apply {
                         gravity = Gravity.CENTER; background = ui.shape(ui.color(R.color.accent_soft), 40)
                     } else AvatarView(this, i, Profile.color(this), initial())
-                    view.contentDescription = when (i) { Profile.PHOTO -> "Use my photo"; Profile.INITIAL -> "My initial"; else -> Profile.LOOKS[i].name }
+                    view.contentDescription = when (i) { Profile.PHOTO -> "Use my photo"; Profile.INITIAL -> "My initial"; else -> Profile.LOOKS[i] }
                     if (chosen) view.foreground = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setStroke(ui.dp(3), ui.color(R.color.ink)) }
                     view.setOnClickListener {
                         Feedback.tap(view)
-                        if (i == Profile.PHOTO) { d.dismiss(); pickPhoto() } else { Profile.set(this, "avatar", i); showPreview(); choices() }
+                        if (i == Profile.PHOTO) { d.dismiss(); pickPhoto() } else { Profile.set(this, "avatar", i); showPreview(); choices(); face?.greet() }
                     }
-                    cell.addView(view, LinearLayout.LayoutParams(ui.dp(62), ui.dp(62)))
+                    cell.addView(view, LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)))
                     row.addView(cell, ui.lp(0, -2, 1f))
                 }
                 repeat(4 - four.size) { row.addView(View(this), ui.lp(0, 1, 1f)) }
                 grid.addView(row)
             }
         }
-        val name = ui.input("Your name", prefs.getString("name", "")!!)
+        val name = ui.input("Your name", prefs.getString("name", "")!!).apply {
+            Type.TITLE.apply(this)
+            gravity = Gravity.CENTER
+            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME or
+                android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
+            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
+            filters = arrayOf(android.text.InputFilter.LengthFilter(18))
+        }
+        name.setOnEditorActionListener { v, _, _ ->
+            v.clearFocus()
+            getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
+            face?.greet()
+            true
+        }
         name.addTextChangedListener(object : android.text.TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
             override fun afterTextChanged(s: android.text.Editable) {
+                val before = initial()
                 prefs.edit().putString("name", s.toString().trim()).apply()
-                showPreview(); choices()
+                sayHello(true)
+                // Only the letter face depends on the name, so the rest is left alone while typing.
+                if (initial() != before) { if (Profile.look(this@openProfile) == Profile.INITIAL) showPreview(); choices() }
             }
         })
-        showPreview(); choices()
-        sheet.addView(preview, ui.lp(top = 12))
-        sheet.addView(ui.tertiary("Surprise me") {
-            Profile.set(this, "avatar", Profile.LOOKS.indices.filter { it != Profile.look(this) }.random())
-            Profile.set(this, "avatarColor", Profile.COLORS.indices.random())
-            showPreview(); choices()
-        }, ui.lp(top = 4))
-        sheet.addView(name, ui.lp(top = 8))
+        showPreview(); sayHello(false); choices()
+        sheet.addView(preview, ui.lp(top = 8))
+        sheet.addView(hello, ui.lp(top = 8))
+        sheet.addView(name, ui.lp(top = 12))
         sheet.addView(colors, ui.lp(top = 12))
         sheet.addView(grid, ui.lp(top = 4))
-        sheet.addView(ui.primary("Done") { d.dismiss() }, ui.lp(top = 12))
+        sheet.addView(ui.tertiary("Surprise me") {
+            Profile.set(this, "avatar", Profile.LOOKS.indices.filter { it != Profile.look(this) }.random())
+            Profile.set(this, "avatarColor", AvatarArt.backgrounds.indices.random())
+            showPreview(); choices(); face?.greet()
+        }, ui.lp(top = 8))
+        val foot = d.window!!.decorView.findViewWithTag<LinearLayout>("footer")
+        foot.visibility = View.VISIBLE
+        foot.addView(ui.primary("Done") { d.dismiss() })
     }
     d.setOnDismissListener { render() }
 }

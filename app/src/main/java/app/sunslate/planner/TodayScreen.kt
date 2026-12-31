@@ -12,21 +12,20 @@ import java.time.format.DateTimeFormatter
 internal fun MainActivity.today() {
     val today = LocalDate.now()
     val s = store.data
-    val hello = when (LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
+    val hello = greeting()
     val name = prefs.getString("name", "")!!
 
     body.addView(ui.text(today.format(DateTimeFormatter.ofPattern("EEEE, d MMMM")), Type.SUPPORT, R.color.muted), ui.lp(top = 8))
-    // The sunrays around the face fill as today's list gets done.
+    // One sunray shines around the face for each thing finished today.
     val mine = store.data.tasks.filter { Rules.onDate(it, today) && it.doneOn == null || it.doneOn == today }
     val routine = store.data.habits.filter { it.scheduledOn(today) }
-    val whole = mine.size + routine.size
-    val share = if (whole == 0) 0f else (mine.count { it.doneOn != null } + routine.count { today in it.done }).toFloat() / whole
+    val shining = mine.count { it.doneOn != null } + routine.count { today in it.done }
     if (name.isNotEmpty()) body.addView(ui.text("$hello,", Type.DISPLAY), ui.lp(top = 4))
     body.addView(ui.row().apply {
         val who = ui.text(name.ifEmpty { hello }, Type.DISPLAY)
-        who.maxWidth = resources.displayMetrics.widthPixels - ui.dp(108)
+        who.maxWidth = resources.displayMetrics.widthPixels - ui.dp(122)
         addView(who, LinearLayout.LayoutParams(-2, -2))
-        addView(avatarBadge(share), LinearLayout.LayoutParams(ui.dp(48), ui.dp(48)).apply { marginStart = ui.dp(10) })
+        addView(avatarBadge(shining, mine.size + routine.size), LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)).apply { marginStart = ui.dp(8) })
     })
 
     val late = s.tasks.filter { Rules.needsAttention(it, today) }.sortedBy { it.due ?: it.day }
