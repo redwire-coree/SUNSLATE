@@ -37,6 +37,21 @@ data class Habit(
         !d.isBefore(created) && maskOn(d) and (1 shl (d.dayOfWeek.value - 1)) != 0
 }
 
+/** What got finished lately, for the week card. [days] holds one date per finished thing. */
+object Week {
+    /** Counts for the seven days ending today, oldest first. */
+    fun counts(days: List<LocalDate>, today: LocalDate): List<Int> = (6L downTo 0L).map { back -> days.count { it == today.minusDays(back) } }
+
+    /** Days in a row with something finished. A today with nothing yet does not break the run. */
+    fun run(days: List<LocalDate>, today: LocalDate): Int {
+        val active = days.toHashSet()
+        var day = if (today in active) today else today.minusDays(1)
+        var count = 0
+        while (day in active) { count++; day = day.minusDays(1) }
+        return count
+    }
+}
+
 object Streaks {
     /** Consecutive scheduled days completed. Unscheduled days never break it; today only counts once done. */
     fun current(h: Habit, today: LocalDate): Int {

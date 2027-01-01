@@ -149,6 +149,9 @@ class AvatarView(
 ) : View(c) {
     /** The choices being drawn; changing them redraws in place, with no new view. */
     var parts: IntArray = chosen
+    /** Close-up on part of the board, for choices too small to tell apart at full size. */
+    var zoom = 1f
+    var focusY = 50f
         set(value) { field = value; invalidate() }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val atop = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
@@ -220,6 +223,7 @@ class AvatarView(
             look >= 0 || look == Profile.CUSTOM -> {
                 canvas.translate(cx - r, cy - r)
                 canvas.scale(r / 50f, r / 50f) // the portrait is drawn on a 100 by 100 board
+                if (zoom != 1f) { canvas.translate(50f, 50f); canvas.scale(zoom, zoom); canvas.translate(-50f, -focusY) }
                 face(canvas)
             }
             initial == "☀" -> { // no name yet: a plain white sun, not the system's emoji
@@ -324,16 +328,17 @@ class AvatarView(
         val iris = AvatarArt.eyeColors[parts[Profile.EYE_COLOR]]
         val side = if (x < 50) -1f else 1f
         if (style == 2) { // button eyes
-            oval(x + gaze, 48f, 3.8f, min(4.6f, 6f * blink), iris)
-            if (blink > 0.6f) oval(x + 1.4f + gaze, 46.4f, 1.3f, 1.3f, Color.WHITE)
+            oval(x + gaze, 48f, 5f, min(6f, 7f * blink), iris)
+            if (blink > 0.6f) oval(x + 1.8f + gaze, 45.8f, 1.8f, 1.8f, Color.WHITE)
             return
         }
         oval(x, 47.5f, 6f, 7f * blink, Color.WHITE)
         oval(x - 0.6f * side + gaze, 48.2f, 4.1f, min(4.9f, 7f * blink), iris)
         if (blink > 0.6f) oval(x + 1.9f + gaze, 46.2f, 1.6f, 1.6f, Color.WHITE)
         if (style == 1) { // lashes
-            line(x + 4.6f * side, 43f, x + 8.2f * side, 40.5f, 2f)
-            line(x + 6f * side, 46f, x + 9.4f * side, 45f, 2f)
+            line(x + 3.5f * side, 42f, x + 7f * side, 38.5f, 2.6f)
+            line(x + 5.5f * side, 45f, x + 10f * side, 42.5f, 2.6f)
+            line(x + 6f * side, 48.5f, x + 10.5f * side, 48f, 2.6f)
         }
         if (style == 3) { // sleepy: a lid over the top half
             paint.color = AvatarArt.skins[parts[Profile.SKIN]]

@@ -120,14 +120,14 @@ def collar(i):
     if i == 1: return [S('top-d22', 3, P('M', 36, 77, 'C', 40, 90, 60, 90, 64, 77)), S('#FFFFFF', 1.8, P('M', 44, 87, 'L', 43, 97)), S('#FFFFFF', 1.8, P('M', 56, 87, 'L', 57, 97))]
     if i == 2: return [F('#FFFFFF', P('M', 40, 74, 'L', 50, 84, 'L', 41, 89, 'L', 34, 78, 'Z')), F('#FFFFFF', P('M', 60, 74, 'L', 50, 84, 'L', 59, 89, 'L', 66, 78, 'Z')),
                        F('top-d22', ell(50, 91, 1.8)), F('top-d22', ell(50, 97, 1.8))]
-    return [F('skin-d18', P('M', 40, 75, 'L', 50, 89, 'L', 60, 75, 'Z'))]
+    return [F('skin-d18', P('M', 35, 75, 'L', 50, 96, 'L', 65, 75, 'Z')), S('#FFFFFF', 2.8, P('M', 35, 76, 'L', 50, 96, 'L', 65, 76))]
 
 def neck(): return [F('skin-d18', box(41, 62, 59, 83, 8.5))]
 def ears():
     out = []
     for x in (25, 75): out += [F('skin', ell(x, 49, 6, 7)), F('skin-d18', ell(x, 49, 2.6, 3.6))]
     return out
-SHAPES = [(26, 21, 74, 73, 21, 23), (23.5, 23, 76.5, 74, 26.5, 27), (29, 18, 71, 78, 21, 28), (25.5, 21, 74.5, 74, 14, 9)]
+SHAPES = [(26, 21, 74, 73, 21, 23), (22.5, 24, 77.5, 74, 27.5, 27.5), (30, 17, 70, 79, 20, 30), (25, 21, 75, 74, 15, 11)]
 def head(i):
     l, t, r, b, u, d = SHAPES[i]
     shade = P('M', r, 42, 'L', r, b-d, 'C', r, b-d*(1-K), r-d*(1-K), b, r-d, b, 'C', r-8, b-5, r-4.5, b-d+1, r-4.5, 42, 'Z')
@@ -139,12 +139,12 @@ def pattern(i):
         rays = []
         for k in range(12):
             a, w = math.radians(k*30), math.radians(7)
-            rays.append(F('bg-l18', P('M', 50, 48, 'L', 50+75*math.cos(a-w), 48+75*math.sin(a-w), 'L', 50+75*math.cos(a+w), 48+75*math.sin(a+w), 'Z')))
+            rays.append(F('bg-l32', P('M', 50, 48, 'L', 50+75*math.cos(a-w), 48+75*math.sin(a-w), 'L', 50+75*math.cos(a+w), 48+75*math.sin(a+w), 'Z')))
         return rays
-    if i == 2: return [F('bg-l24', ell(x + (7 if (y // 16) % 2 else 0), y, 2.6)) for y in range(8, 96, 16) for x in range(6, 100, 17)]
-    if i == 3: return [F('bg-l22', ell(78, 22, 10)), F('bg-d12', P('M', -2, 74, 'C', 18, 56, 40, 60, 58, 76, 'L', 58, 102, 'L', -2, 102, 'Z')),
-                       F('bg-d22', P('M', 30, 84, 'C', 55, 62, 82, 62, 102, 76, 'L', 102, 102, 'L', 30, 102, 'Z'))]
-    if i == 4: return [F('bg-l10', ell(50, 50, 44)), F('bg-l20', ell(50, 50, 34)), F('bg-l30', ell(50, 50, 24))]
+    if i == 2: return [F('bg-l45', ell(x + (7 if (y // 16) % 2 else 0), y, 3.4)) for y in range(8, 96, 16) for x in range(6, 100, 17)]
+    if i == 3: return [F('bg-l45', ell(78, 22, 11)), F('bg-d22', P('M', -2, 74, 'C', 18, 56, 40, 60, 58, 76, 'L', 58, 102, 'L', -2, 102, 'Z')),
+                       F('bg-d35', P('M', 30, 84, 'C', 55, 62, 82, 62, 102, 76, 'L', 102, 102, 'L', 30, 102, 'Z'))]
+    if i == 4: return [F('bg-l22', ell(50, 50, 45)), F('bg', ell(50, 50, 39)), F('bg-l40', ell(50, 50, 33)), F('bg-l10', ell(50, 50, 27))]
     if i == 5:
         def star(x, y, r): return F('#FFFFFF', P('M', x, y-r, 'Q', x, y, x+r, y, 'Q', x, y, x, y+r, 'Q', x, y, x-r, y, 'Q', x, y, x, y-r, 'Z'))
         return [star(x, y, r) for x, y, r in [(15, 28, 6), (85, 22, 7.5), (88, 58, 4.5), (11, 60, 4), (27, 11, 3.5), (72, 8, 3)]]
@@ -172,13 +172,13 @@ def glasses(i):
 
 def extra(i):
     """(drawn under the hair, drawn over everything)"""
-    if i == 1: return [F('#FFC933', ell(24.6, 57.5, 2.4)), F('#FFC933', ell(75.4, 57.5, 2.4))], []
-    if i == 2: return [], [S('#FFC933', 2.2, ell(24, 61, 4.6)), S('#FFC933', 2.2, ell(76, 61, 4.6))]
+    if i == 1: return [], [F('#FFC933', ell(23.5, 58, 3.6)), F('#FFF3B0', ell(22.4, 56.9, 1.2)), F('#FFC933', ell(76.5, 58, 3.6)), F('#FFF3B0', ell(75.4, 56.9, 1.2))]
+    if i == 2: return [], [S('#FFC933', 2.8, ell(23, 63, 6.2)), S('#FFC933', 2.8, ell(77, 63, 6.2))]
     if i == 3:
         cup = '#FF7A1A'
         return [], [S('#232838', 5, P('M', 21, 46, 'C', 18, 1, 82, 1, 79, 46)), F(cup, box(15, 39, 27, 62, 6)), F(cup, box(73, 39, 85, 62, 6)),
                     F('#FFB47A', box(18, 43, 21.5, 52, 1.7)), F('#FFB47A', box(76, 43, 79.5, 52, 1.7))]
-    if i == 4: return [F('skin-d30', ell(x, y, 1)) for x, y in [(31, 56), (34.5, 59), (37, 55.5), (63, 55.5), (65.5, 59), (69, 56)]], []
+    if i == 4: return [], [F('skin-d40', ell(x, y, 1.6)) for x, y in [(30, 56), (34.5, 58.5), (38.5, 55.5), (44, 52.5), (56, 52.5), (61.5, 55.5), (65.5, 58.5), (70, 56)]]
     if i == 5:
         bow = '#FF4F7B'
         return [], [F(bow, P('M', 68, 22, 'C', 58, 12, 56, 32, 68, 25, 'Z')), F(bow, P('M', 68, 22, 'C', 80, 12, 82, 33, 68, 25, 'Z')), F('#D92E5C', ell(68, 23.5, 3.4))]
@@ -189,10 +189,10 @@ def extra(i):
 
 def brows(i, covered=False):
     y = 42 if covered else 37.5
-    if i == 1: return [S('brow', 3.2, P('M', 35, y, 'L', 45, y-0.6)), S('brow', 3.2, P('M', 55, y-0.6, 'L', 65, y))]
-    if i == 2: return [S('brow', 5, P('M', 35, y+0.6, 'Q', 40, y-2.4, 45, y-0.4)), S('brow', 5, P('M', 55, y-0.4, 'Q', 60, y-2.4, 65, y+0.6))]
+    if i == 1: return [S('brow', 3.4, P('M', 34.5, y-2, 'L', 45.5, y+0.6)), S('brow', 3.4, P('M', 54.5, y+0.6, 'L', 65.5, y-2))]
+    if i == 2: return [S('brow', 6, P('M', 35, y+0.6, 'Q', 40, y-2.4, 45, y-0.4)), S('brow', 6, P('M', 55, y-0.4, 'Q', 60, y-2.4, 65, y+0.6))]
     if i == 3: return [S('brow', 3.2, P('M', 35, y+0.5, 'Q', 40, y-1, 45, y+0.5)), S('brow', 3.2, P('M', 55, y-2, 'Q', 60, y-6.5, 65, y-2.5))]
-    return [S('brow', 3.2, P('M', 35, y+1, 'Q', 40, y-2.4, 45, y)), S('brow', 3.2, P('M', 55, y, 'Q', 60, y-2.4, 65, y+1))]
+    return [S('brow', 2.8, P('M', 34.5, y+1.5, 'Q', 40, y-5, 45.5, y+0.5)), S('brow', 2.8, P('M', 54.5, y+0.5, 'Q', 60, y-5, 65.5, y+1.5))]
 def nose(): return [F('skin-d18', P('M', 47, 54.5, 'C', 47, 52.5, 53, 52.5, 53, 54.5, 'C', 53, 58.5, 47, 58.5, 47, 54.5, 'Z')), F('skin-l30', ell(48.6, 54.2, 1))]
 def blush(): return [F('skin-p30', ell(33, 58, 4.4, 2.8)), F('skin-p30', ell(67, 58, 4.4, 2.8))]
 
@@ -201,7 +201,7 @@ def mouth(i):
                        F('#FF8087', P('M', 45, 67.2, 'Q', 50, 64.6, 55, 67.2, 'Q', 50, 70.6, 45, 67.2, 'Z'))]
     if i == 1: return [F(LIP, P('M', 39, 60, 'L', 61, 60, 'C', 61, 75, 39, 75, 39, 60, 'Z')), F('#FFFFFF', box(41.5, 60, 58.5, 63.2, 1.5)),
                        F('#FF8087', P('M', 43.5, 69, 'Q', 50, 64.5, 56.5, 69, 'Q', 50, 74, 43.5, 69, 'Z'))]
-    if i == 2: return [S(LIP, 2.8, P('M', 43, 63, 'Q', 50, 69, 57, 63))]
+    if i == 2: return [S(LIP, 3.2, P('M', 43.5, 65, 'L', 56.5, 65))]
     if i == 4: return [F(LIP, ell(50, 65.5, 4.6, 5.4)), F('#FF8087', ell(50, 68.3, 2.9, 1.9))]
     if i == 5: return [S(LIP, 2.8, P('M', 43, 65, 'C', 48, 67.5, 55, 66.5, 58.5, 62))]
     return [F('#FF8087', P('M', 49, 65, 'C', 49, 73, 59, 73, 58, 64, 'Z')), S('#D9535F', 1, P('M', 53.5, 66, 'L', 53.7, 69.5)), S(LIP, 2.8, P('M', 42, 62, 'Q', 50, 69, 59, 63))]
@@ -241,7 +241,7 @@ def colour(name, v):
     skin, hair = SKINS[v['skin']], HAIRS[v['hairColor']]
     if name == 'brow': return INK if v['hair'] in (0, 12) else mix(hair, '#3A1408', 0.25)
     base, _, change = name.partition('-')
-    if base == 'bg': return mix(BACKGROUNDS[v['bg']][1], '#3A1408' if change[0] == 'd' else '#FFFFFF', int(change[1:]) / 100)
+    if base == 'bg': return mix(BACKGROUNDS[v['bg']][1], '#3A1408' if change[:1] == 'd' else '#FFFFFF', int(change[1:] or 0) / 100)
     c = {'skin': skin, 'hair': hair, 'hat': CLOTHS[v['hat']], 'top': CLOTHS[v['topColor']]}[base]
     if not change: return c
     target = {'d': '#3A1408', 'l': '#FFFFFF', 'h': hair, 'p': '#FF4F6D'}[change[0]]
@@ -254,10 +254,10 @@ def eyes(v):
     for x in (40, 60):
         side = -1 if x < 50 else 1
         if v['eyes'] == 2:
-            out += [F(ink, ell(x, 48, 3.8, 4.6)), F('#FFFFFF', ell(x + 1.4, 46.4, 1.3))]
+            out += [F(ink, ell(x, 48, 5, 6)), F('#FFFFFF', ell(x + 1.8, 45.8, 1.8))]
             continue
         out += [F('#FFFFFF', ell(x, 47.5, 6, 7)), F(ink, ell(x - 0.6 * side, 48.2, 4.1, 4.9)), F('#FFFFFF', ell(x + 1.9, 46.2, 1.6))]
-        if v['eyes'] == 1: out += [S(INK, 2, P('M', x + 4.6 * side, 43, 'L', x + 8.2 * side, 40.5)), S(INK, 2, P('M', x + 6 * side, 46, 'L', x + 9.4 * side, 45))]
+        if v['eyes'] == 1: out += [S(INK, 2.6, P('M', x + 3.5 * side, 42, 'L', x + 7 * side, 38.5)), S(INK, 2.6, P('M', x + 5.5 * side, 45, 'L', x + 10 * side, 42.5)), S(INK, 2.6, P('M', x + 6 * side, 48.5, 'L', x + 10.5 * side, 48))]
         if v['eyes'] == 3: out += [F('skin', P('M', x-6.6, 47, 'C', x-6.6, 37, x+6.6, 37, x+6.6, 47, 'Z')), S(INK, 2.2, P('M', x-6.2, 47, 'L', x+6.2, 47))]
     return out
 

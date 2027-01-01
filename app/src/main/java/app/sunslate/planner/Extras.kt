@@ -97,3 +97,33 @@ class Signature(c: Context, line: String) : LinearLayout(c) {
         if (getGlobalVisibleRect(Rect())) { played = true; mark.play(); word.play() }
     }
 }
+
+/** Seven bars that grow up from the ground; today's is the bright one. */
+class WeekBars(c: android.content.Context, private val counts: List<Int>, private val names: List<String>) : android.view.View(c) {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG).apply { textAlign = android.graphics.Paint.Align.CENTER }
+    private var grown = if (Motion.on) 0f else 1f
+    private val anim = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+        duration = 700; startDelay = 150; interpolator = Motion.spring
+        addUpdateListener { grown = it.animatedValue as Float; invalidate() }
+    }
+    override fun onAttachedToWindow() { super.onAttachedToWindow(); if (Motion.on) anim.start() }
+    override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
+
+    override fun onDraw(canvas: android.graphics.Canvas) {
+        val d = resources.displayMetrics.density
+        val slot = width / counts.size.toFloat()
+        val floor = height - 20 * d
+        val most = maxOf(1, counts.maxOrNull() ?: 1)
+        paint.typeface = resources.getFont(R.font.ui_medium)
+        paint.textSize = 12 * resources.displayMetrics.scaledDensity
+        counts.forEachIndexed { i, n ->
+            val x = slot * (i + 0.5f)
+            val tall = if (n == 0) 6 * d else (14 * d + (floor - 30 * d) * n / most) * grown
+            paint.color = context.getColor(if (n == 0) R.color.line else if (i == counts.lastIndex) R.color.accent else R.color.ray_waiting)
+            canvas.drawRoundRect(x - 10 * d, floor - tall, x + 10 * d, floor, 8 * d, 8 * d, paint)
+            paint.color = context.getColor(R.color.muted)
+            canvas.drawText(names[i], x, height - 3 * d, paint)
+            if (n > 0) { paint.color = context.getColor(R.color.ink); canvas.drawText("$n", x, floor - tall - 4 * d, paint) }
+        }
+    }
+}

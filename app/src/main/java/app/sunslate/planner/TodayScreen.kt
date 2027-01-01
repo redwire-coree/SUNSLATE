@@ -122,5 +122,17 @@ internal fun MainActivity.today() {
         body.addView(ui.section("Habits"))
         habits.forEach { h -> show(habitRow(h, "Streak ${Streaks.current(h, today)}", today), "h" + h.id) }
     }
+    val finished = s.tasks.mapNotNull { it.doneOn } + s.habits.flatMap { it.done }
+    if (finished.isNotEmpty()) show(weekCard(finished, today), "week", 20)
     if (s.tasks.isNotEmpty()) body.addView(ui.tertiary("All tasks") { filter = TaskFilter.OPEN.ordinal; go("Tasks") }, ui.lp(top = 20))
+}
+
+/** The last seven days at a glance, and how many days in a row something got done. */
+private fun MainActivity.weekCard(finished: List<LocalDate>, today: LocalDate): View = ui.card().apply {
+    val run = Week.run(finished, today)
+    val counts = Week.counts(finished, today)
+    addView(ui.text(if (run > 1) "$run days in a row" else "Your week", Type.SECTION))
+    addView(ui.text(if (counts.last() == 0) "Finish one thing today to keep it going." else "${counts.sum()} finished in the last 7 days.", Type.SUPPORT, R.color.muted), ui.lp(top = 2))
+    val names = (6L downTo 0L).map { today.minusDays(it).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()) }
+    addView(WeekBars(this@weekCard, counts, names).apply { contentDescription = "Finished each day: " + counts.joinToString() }, ui.lp(-1, ui.dp(96), top = 12))
 }

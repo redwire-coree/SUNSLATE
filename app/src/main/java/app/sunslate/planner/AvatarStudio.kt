@@ -33,7 +33,7 @@ internal fun MainActivity.openProfile() {
 
     val stage = FrameLayout(this)
     var face: AvatarView? = null
-    val hello = ui.text("", Type.TITLE).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
+    val hello = ui.text("", Type.STRONG).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
     val tabs = ui.row()
     val panel = ui.column().apply { setPadding(ui.dp(16), ui.dp(8), ui.dp(16), ui.dp(24)) }
     val list = ScrollView(this).apply { addView(panel); isVerticalScrollBarEnabled = false }
@@ -50,7 +50,7 @@ internal fun MainActivity.openProfile() {
         val v = AvatarView(this, Profile.look(this), backdrop, initialOf(name()), alive = true)
         v.contentDescription = "Your avatar"
         v.setOnClickListener { Feedback.tap(v); v.greet() }
-        stage.addView(v, FrameLayout.LayoutParams(ui.dp(140), ui.dp(140), Gravity.CENTER))
+        stage.addView(v, FrameLayout.LayoutParams(ui.dp(118), ui.dp(118), Gravity.CENTER))
         if (pop && Motion.on) { v.scaleX = 0.86f; v.scaleY = 0.86f; v.animate().scaleX(1f).scaleY(1f).setDuration(340).setInterpolator(Motion.spring).start() }
         face = v
         val tint = GradientDrawable().apply { setColor(AvatarArt.backgrounds[backdrop]); alpha = 46; cornerRadius = ui.dp(28).toFloat() }
@@ -104,11 +104,19 @@ internal fun MainActivity.openProfile() {
         var shade = Profile.color(this)
         val holder = FrameLayout(this).apply { contentDescription = label; isClickable = true; isFocusable = true }
         holder.addView(v, FrameLayout.LayoutParams(-1, -1).apply { setMargins(ui.dp(4), ui.dp(4), ui.dp(4), ui.dp(4)) })
+        // Eyes, brows and mouths are shown close up; face shapes without anything that hides the outline.
+        when (part) {
+            Profile.EYES, Profile.BROWS, Profile.GLASSES -> { v.zoom = 1.9f; v.focusY = 46f }
+            Profile.MOUTH, Profile.BEARD -> { v.zoom = 1.8f; v.focusY = 61f }
+        }
         fun update() {
             val mine = Profile.parts(this)
             holder.isSelected = mine[part] == value && Profile.look(this) != Profile.PHOTO && Profile.look(this) != Profile.INITIAL
             holder.foreground = if (holder.isSelected) Chosen(ui.color(R.color.accent), ui.dp(3).toFloat()) else null
-            v.parts = mine.also { it[part] = value }
+            v.parts = mine.also {
+                it[part] = value
+                if (part == Profile.SHAPE) { it[Profile.BEARD] = 0; it[Profile.GLASSES] = 0; it[Profile.EXTRA] = 0 }
+            }
         }
         update(); refresh += ::update
         holder.setOnClickListener { Feedback.tap(holder); choose(part, value) }
@@ -208,7 +216,11 @@ internal fun MainActivity.openProfile() {
         chip.setTextColor(ui.color(if (i == category) R.color.on_accent else R.color.accent_text))
     }
     chips.forEachIndexed { i, chip ->
-        chip.setOnClickListener { if (category != i) { Feedback.tap(chip); category = i; paintChips(); draw() } }
+        chip.setOnClickListener {
+            if (category != i) { Feedback.tap(chip); category = i; paintChips(); draw() }
+            // Keep the chosen tab towards the middle, so the next ones are in reach.
+            (tabs.parent as? HorizontalScrollView)?.let { it.smoothScrollTo(chip.left - (it.width - chip.width) / 2, 0) }
+        }
         tabs.addView(chip, LinearLayout.LayoutParams(-2, -2).apply { marginEnd = ui.dp(8) })
     }
     paintChips()
@@ -263,9 +275,9 @@ internal fun MainActivity.openProfile() {
             addView(ui.title("Your avatar"), ui.lp(0, -2, 1f))
             addView(ui.primary("Done") { d.dismiss() }, LinearLayout.LayoutParams(ui.dp(96), -2))
         })
-        addView(stage, ui.lp(-1, ui.dp(164), top = 10))
-        addView(hello, ui.lp(top = 8))
-        addView(input, ui.lp(top = 8))
+        addView(stage, ui.lp(-1, ui.dp(134), top = 6))
+        addView(hello, ui.lp(top = 6))
+        addView(input, ui.lp(top = 6))
         addView(ui.row().apply {
             addView(undo, ui.lp(0, -2, 1f))
             addView(surprise, ui.lp(0, -2, 1f))

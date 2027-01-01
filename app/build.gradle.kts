@@ -6,8 +6,8 @@ android {
         applicationId = "app.sunslate.planner"
         minSdk = 26
         targetSdk = 35
-        versionCode = 15
-        versionName = "0.15.0"
+        versionCode = 16
+        versionName = "0.16.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
     // Test-only key, so that new test builds install over old ones. Never use it for a store release.
