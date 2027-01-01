@@ -68,7 +68,8 @@ object Backup {
         (raw["name"] as? String)?.let { out["name"] = it.take(60) }
         for (k in listOf("mondayFirst", "onboarded", "sound", "haptics", "morning", "evening")) (raw[k] as? Boolean)?.let { out[k] = it }
         for (k in listOf("morningAt", "eveningAt")) whole(raw[k])?.let { if (it in MINUTE) out[k] = it.toInt() }
-        whole(raw["avatar"])?.let { if (it in -1L..30L) out["avatar"] = it.toInt() }
+        whole(raw["avatar"])?.let { if (it in -3L..30L) out["avatar"] = it.toInt() }
+        (raw["avatarParts"] as? String)?.let { if (it.length <= 60 && it.all { c -> c.isDigit() || c == ',' }) out["avatarParts"] = it }
         whole(raw["avatarColor"])?.let { if (it in 0L..7L) out["avatarColor"] = it.toInt() }
         whole(raw["remindEarly"])?.let { if (it in 0L..60L) out["remindEarly"] = it.toInt() }
         val from = whole(raw["workStart"])

@@ -47,6 +47,7 @@ class Focus(c: Context) {
 
 /** A quiet full screen with one task and one countdown. */
 internal fun MainActivity.openFocus(t: Task) {
+    if (ui.showing("focus") != null) return
     val focus = Focus(this)
     if (focus.task != null && focus.task != t.id) focus.finish()
     val d = Dialog(this, R.style.App)
@@ -114,6 +115,7 @@ internal fun MainActivity.openFocus(t: Task) {
     }, ViewGroup.LayoutParams(-1, -1))
     draw()
     d.setOnDismissListener { ring.removeCallbacks(tick); render() }
+    ui.track("focus", d)
     d.show()
     d.window?.setLayout(-1, -1)
     ring.post(tick)

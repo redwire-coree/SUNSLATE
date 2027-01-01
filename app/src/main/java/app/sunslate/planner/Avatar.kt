@@ -20,20 +20,42 @@ private fun View.px(v: Float) = v * resources.displayMetrics.density
 object Profile {
     const val INITIAL = -1
     const val PHOTO = -2
+    const val CUSTOM = -3
 
-    val COLOR_NAMES = listOf("Sunrise", "Rose", "Violet", "Sky", "Mint", "Night", "Gold", "Coral")
-
-    /** Names in saved order; the drawing for each sits at the same index in AvatarArt. */
-    val LOOKS = listOf(
-        "Short hair", "Spiky hair", "Curly hair", "Beard and glasses", "Long hair", "Hair bun", "Bob and glasses", "Headscarf",
-        "Cap", "Turban", "Headphones", "Ponytail", "Afro", "Side part and glasses", "Braids", "Shaved head and beard",
-    )
+    /** Order of the choices inside a face: the same order as AvatarArt.presets. */
+    const val SKIN = 0; const val HAIR = 1; const val HAIR_COLOR = 2; const val HAT_COLOR = 3; const val EYES = 4; const val EYE_COLOR = 5
+    const val MOUTH = 6; const val BEARD = 7; const val GLASSES = 8; const val EXTRA = 9; const val TOP = 10; const val TOP_COLOR = 11
 
     private fun prefs(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun look(c: Context) = prefs(c).getInt("avatar", INITIAL)
     fun color(c: Context) = prefs(c).getInt("avatarColor", 0).coerceIn(0, AvatarArt.backgrounds.lastIndex)
     fun set(c: Context, key: String, value: Int) = prefs(c).edit().putInt(key, value).apply()
     fun file(c: Context) = File(c.filesDir, "avatar.jpg")
+
+    /** How many choices each part has; a saved number outside this falls back to the first. */
+    val sizes: IntArray get() = AvatarArt.run {
+        intArrayOf(skins.size, hairNames.size, hairs.size, cloths.size, eyeNames.size, eyeColors.size,
+            mouthNames.size, beardNames.size, glassesNames.size, extraNames.size, topNames.size, cloths.size)
+    }
+
+    /** The face on show, whether it is a ready-made one or one the user built. */
+    fun parts(c: Context): IntArray {
+        val look = look(c)
+        if (look >= 0) return AvatarArt.presets.getOrElse(look) { AvatarArt.presets[0] }.copyOf()
+        val saved = prefs(c).getString("avatarParts", null)?.split(',')?.mapNotNull { it.toIntOrNull() }
+        return IntArray(sizes.size) { i -> saved?.getOrNull(i)?.takeIf { it in 0 until sizes[i] } ?: AvatarArt.presets[0][i] }
+    }
+
+    fun build(c: Context, parts: IntArray) =
+        prefs(c).edit().putInt("avatar", CUSTOM).putString("avatarParts", parts.joinToString(",")).apply()
+
+    private var cached: Pair<Long, Bitmap>? = null
+    /** The photo, decoded once and reused until the file changes. */
+    fun photo(c: Context): Bitmap? {
+        val stamp = file(c).lastModified()
+        cached?.let { if (it.first == stamp) return it.second }
+        return BitmapFactory.decodeFile(file(c).path)?.also { cached = stamp to it }
+    }
 
     /** Copies a small square of the chosen picture into the app, so the original is never needed again. */
     fun savePhoto(c: Context, uri: Uri): Boolean = runCatching {
@@ -57,9 +79,35 @@ object Profile {
 }
 
 /** One flat shape, parsed once. [stroke] is zero for a filled shape. */
-private class Shape(val color: Int, val stroke: Float, val path: Path)
+private class Shape(val color: String, val stroke: Float, val path: Path)
 
 private val parsed = HashMap<String, Shape>()
+
+private fun mix(a: Int, b: Int, k: Float) = Color.rgb(
+    (Color.red(a) + (Color.red(b) - Color.red(a)) * k + 0.5f).toInt(),
+    (Color.green(a) + (Color.green(b) - Color.green(a)) * k + 0.5f).toInt(),
+    (Color.blue(a) + (Color.blue(b) - Color.blue(a)) * k + 0.5f).toInt(),
+)
+
+private const val INK = 0xFF33201C.toInt()
+private const val DEEP = 0xFF3A1408.toInt()
+
+/** Turns a colour name from the art into this face's colour: "hair-d22" is the hair, 22% darker. */
+private fun colour(name: String, p: IntArray): Int {
+    if (name.startsWith("#")) return Color.parseColor(name)
+    val hair = AvatarArt.hairs[p[Profile.HAIR_COLOR]]
+    if (name == "brow") return if (p[Profile.HAIR] == 0 || p[Profile.HAIR] == 12) INK else mix(hair, DEEP, 0.25f)
+    val base = when (name.substringBefore('-')) {
+        "skin" -> AvatarArt.skins[p[Profile.SKIN]]
+        "hair" -> hair
+        "hat" -> AvatarArt.cloths[p[Profile.HAT_COLOR]]
+        else -> AvatarArt.cloths[p[Profile.TOP_COLOR]]
+    }
+    val change = name.substringAfter('-', "")
+    if (change.isEmpty()) return base
+    val target = when (change[0]) { 'd' -> DEEP; 'l' -> Color.WHITE; 'h' -> hair; else -> 0xFFFF4F6D.toInt() }
+    return mix(base, target, change.drop(1).toInt() / 100f)
+}
 
 /** Reads "#colour[@stroke]|M x y L x y C x y x y x y Q x y x y Z". */
 private fun shape(spec: String) = parsed.getOrPut(spec) {
@@ -80,7 +128,7 @@ private fun shape(spec: String) = parsed.getOrPut(spec) {
             else -> path.close()
         }
     }
-    Shape(Color.parseColor(parts[0]), parts.getOrNull(1)?.toFloat() ?: 0f, path)
+    Shape(parts[0], parts.getOrNull(1)?.toFloat() ?: 0f, path)
 }
 
 /**
@@ -94,7 +142,11 @@ class AvatarView(
     private val initial: String,
     private val day: Pair<Int, Int>? = null,
     private val alive: Boolean = false,
+    chosen: IntArray = if (look >= 0) AvatarArt.presets.getOrElse(look) { AvatarArt.presets[0] } else Profile.parts(c),
 ) : View(c) {
+    /** The choices being drawn; changing them redraws in place, with no new view. */
+    var parts: IntArray = chosen
+        set(value) { field = value; invalidate() }
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val atop = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
     private var blink = 1f
@@ -107,7 +159,7 @@ class AvatarView(
     // Twelve rays; a fuller day than that is shown in proportion.
     private val finished = day?.let { (done, total) -> if (total <= 12) done else done * 12 / total } ?: 0
     private var shine = if (Motion.on) 0f else finished.toFloat()
-    private val photo = if (look == Profile.PHOTO) BitmapFactory.decodeFile(Profile.file(c).path) else null
+    private val photo = if (look == Profile.PHOTO) Profile.photo(c) else null
     private val rise = ValueAnimator.ofFloat(0f, finished.toFloat()).apply {
         duration = 260L + 110L * finished; startDelay = 250
         addUpdateListener { shine = it.animatedValue as Float; invalidate() }
@@ -131,7 +183,7 @@ class AvatarView(
         super.onAttachedToWindow()
         if (!Motion.on) return
         if (finished > 0 && shine != finished.toFloat()) rise.start()
-        if (alive && look >= 0) life.start()
+        if (alive && look != Profile.PHOTO && look != Profile.INITIAL) life.start()
     }
 
     override fun onDetachedFromWindow() { rise.cancel(); life.cancel(); super.onDetachedFromWindow() }
@@ -159,7 +211,7 @@ class AvatarView(
         paint.xfermode = atop
         when {
             photo != null -> canvas.drawBitmap(photo, null, RectF(cx - r, cy - r, cx + r, cy + r), paint.apply { isFilterBitmap = true })
-            look in Profile.LOOKS.indices -> {
+            look >= 0 || look == Profile.CUSTOM -> {
                 canvas.translate(cx - r, cy - r)
                 canvas.scale(r / 50f, r / 50f) // the portrait is drawn on a 100 by 100 board
                 face(canvas)
@@ -212,27 +264,38 @@ class AvatarView(
     }
 
     private fun face(canvas: Canvas) {
+        val p = parts
         fun draw(specs: List<String>) = specs.forEach {
             val s = shape(it)
-            paint.color = s.color
+            paint.color = colour(s.color, p)
             if (s.stroke > 0f) {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = s.stroke
                 paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
             } else paint.style = Paint.Style.FILL
             canvas.drawPath(s.path, paint)
         }
-        draw(AvatarArt.under[look])
+        val hair = p[Profile.HAIR]
+        val beard = p[Profile.BEARD]
+        val art = AvatarArt
+        draw(art.hairBack[hair]); draw(art.tops[p[Profile.TOP]]); draw(art.neck)
+        if (hair != 12) { draw(art.collars[p[Profile.TOP]]); draw(art.ears) } // a headscarf covers both
+        draw(art.head); draw(art.extrasUnder[p[Profile.EXTRA]]); draw(art.beardsUnder[beard]); draw(art.hairFront[hair])
+        draw(if (hair == 13 || hair == 15) art.browsLow else art.brows)
+        draw(art.moustaches[beard])
+        if (art.moustaches[beard].isEmpty()) draw(art.blush)
         eye(canvas, 40f, happy)
         eye(canvas, 60f, happy || wink)
-        draw(if (happy || wink) AvatarArt.wide[look] else AvatarArt.calm[look])
-        draw(AvatarArt.over[look])
+        canvas.save()
+        if (beard == 1 || beard == 4) canvas.translate(0f, 2f)
+        draw(art.mouths[if (happy || wink) 1 else p[Profile.MOUTH]])
+        canvas.restore()
+        draw(art.glasses[p[Profile.GLASSES]]); draw(art.extrasOver[p[Profile.EXTRA]])
         paint.style = Paint.Style.FILL
     }
 
     private fun eye(canvas: Canvas, x: Float, shut: Boolean) {
-        val ink = 0xFF33201C.toInt()
         if (shut) { // a smiling closed eye
-            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.strokeCap = Paint.Cap.ROUND; paint.color = ink
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = 3f; paint.strokeCap = Paint.Cap.ROUND; paint.color = INK
             canvas.drawArc(x - 5, 45f, x + 5, 53f, 200f, 140f, false, paint)
             return
         }
@@ -240,14 +303,39 @@ class AvatarView(
         fun oval(cx: Float, cy: Float, rx: Float, ry: Float, color: Int) {
             paint.color = color; canvas.drawOval(cx - rx, cy - ry, cx + rx, cy + ry, paint)
         }
-        val inward = if (x < 50) 0.6f else -0.6f
+        fun line(x1: Float, y1: Float, x2: Float, y2: Float, width: Float) {
+            paint.style = Paint.Style.STROKE; paint.strokeWidth = width; paint.strokeCap = Paint.Cap.ROUND; paint.color = INK
+            canvas.drawLine(x1, y1, x2, y2, paint)
+            paint.style = Paint.Style.FILL
+        }
+        val style = parts[Profile.EYES]
+        val iris = AvatarArt.eyeColors[parts[Profile.EYE_COLOR]]
+        val side = if (x < 50) -1f else 1f
+        if (style == 2) { // button eyes
+            oval(x + gaze, 48f, 3.8f, min(4.6f, 6f * blink), iris)
+            if (blink > 0.6f) oval(x + 1.4f + gaze, 46.4f, 1.3f, 1.3f, Color.WHITE)
+            return
+        }
         oval(x, 47.5f, 6f, 7f * blink, Color.WHITE)
-        oval(x + inward + gaze, 48.2f, 4.1f, min(4.9f, 7f * blink), ink)
+        oval(x - 0.6f * side + gaze, 48.2f, 4.1f, min(4.9f, 7f * blink), iris)
         if (blink > 0.6f) oval(x + 1.9f + gaze, 46.2f, 1.6f, 1.6f, Color.WHITE)
+        if (style == 1) { // lashes
+            line(x + 4.6f * side, 43f, x + 8.2f * side, 40.5f, 2f)
+            line(x + 6f * side, 46f, x + 9.4f * side, 45f, 2f)
+        }
+        if (style == 3) { // sleepy: a lid over the top half
+            paint.color = AvatarArt.skins[parts[Profile.SKIN]]
+            canvas.drawRect(x - 6.6f, 39.5f, x + 6.6f, 47f, paint)
+            line(x - 6.2f, 47f, x + 6.2f, 47f, 2.2f)
+        }
     }
 }
 
-private fun MainActivity.initial() = prefs.getString("name", "")!!.trim().let { if (it.isEmpty()) "☀" else String(Character.toChars(it.codePointAt(0))).uppercase() }
+private fun MainActivity.initial() = initialOf(prefs.getString("name", "")!!)
+
+internal fun initialOf(name: String) = name.trim().let { if (it.isEmpty()) "☀" else String(Character.toChars(it.codePointAt(0))).uppercase() }
+
+internal fun greeting() = when (java.time.LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
 
 /** The avatar as it sits beside the greeting; a tap opens the profile. */
 internal fun MainActivity.avatarBadge(done: Int, total: Int): View = AvatarView(this, Profile.look(this), Profile.color(this), initial(), done to total, alive = true).apply {
@@ -260,109 +348,6 @@ internal fun MainActivity.avatarBadge(done: Int, total: Int): View = AvatarView(
         scaleX = 0.5f; scaleY = 0.5f; rotation = -30f
         animate().scaleX(1f).scaleY(1f).rotation(0f).setStartDelay(120).setDuration(620).setInterpolator(Motion.spring).start()
     }
-}
-
-internal fun greeting() = when (java.time.LocalTime.now().hour) { in 5..11 -> "Good morning"; in 12..16 -> "Good afternoon"; else -> "Good evening" }
-
-/** Name, face and colour in one place, with a large live preview. Every choice applies at once. */
-internal fun MainActivity.openProfile() {
-    val d = ui.sheet("Your profile") { sheet, d ->
-        val preview = LinearLayout(this).apply { gravity = Gravity.CENTER }
-        var face: AvatarView? = null
-        fun showPreview() {
-            preview.removeAllViews()
-            val v = AvatarView(this, Profile.look(this), Profile.color(this), initial(), alive = true)
-            v.setOnClickListener { v.greet() }
-            preview.addView(v, LinearLayout.LayoutParams(ui.dp(132), ui.dp(132)))
-            if (Motion.on) { v.scaleX = 0.8f; v.scaleY = 0.8f; v.animate().scaleX(1f).scaleY(1f).setDuration(380).setInterpolator(Motion.spring).start() }
-            face = v
-        }
-        val hello = ui.text("", Type.TITLE).apply { gravity = Gravity.CENTER; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END }
-        fun sayHello(typed: Boolean) {
-            val name = prefs.getString("name", "")!!
-            hello.text = if (name.isEmpty()) "What should I call you?" else "${greeting()}, $name!"
-            if (typed && Motion.on) { hello.scaleX = 1.06f; hello.scaleY = 1.06f; hello.animate().scaleX(1f).scaleY(1f).setDuration(260).setInterpolator(Motion.spring).start() }
-        }
-        val grid = ui.column()
-        val colors = ui.row()
-        fun choices() {
-            colors.removeAllViews(); grid.removeAllViews()
-            AvatarArt.backgrounds.forEachIndexed { i, tint ->
-                val dot = View(this).apply {
-                    background = android.graphics.drawable.GradientDrawable().apply {
-                        shape = android.graphics.drawable.GradientDrawable.OVAL
-                        setColor(tint)
-                        if (i == Profile.color(this@openProfile)) setStroke(ui.dp(3), ui.color(R.color.ink))
-                    }
-                    contentDescription = Profile.COLOR_NAMES[i] + " background"
-                    setOnClickListener { Profile.set(this@openProfile, "avatarColor", i); Feedback.tap(this); showPreview(); choices() }
-                }
-                colors.addView(LinearLayout(this).apply { gravity = Gravity.CENTER; addView(dot, LinearLayout.LayoutParams(ui.dp(30), ui.dp(30))) },
-                    LinearLayout.LayoutParams(0, ui.dp(48), 1f))
-            }
-            val all = Profile.LOOKS.indices + Profile.INITIAL + Profile.PHOTO
-            all.chunked(4).forEach { four ->
-                val row = ui.row()
-                four.forEach { i ->
-                    val cell = LinearLayout(this).apply { gravity = Gravity.CENTER; setPadding(0, ui.dp(6), 0, ui.dp(6)) }
-                    val chosen = Profile.look(this) == i
-                    val view: View = if (i == Profile.PHOTO) ui.text(if (chosen) "Change\nphoto" else "My\nphoto", Type.LABEL, R.color.accent_text).apply {
-                        gravity = Gravity.CENTER; background = ui.shape(ui.color(R.color.accent_soft), 40)
-                    } else AvatarView(this, i, Profile.color(this), initial())
-                    view.contentDescription = when (i) { Profile.PHOTO -> "Use my photo"; Profile.INITIAL -> "My initial"; else -> Profile.LOOKS[i] }
-                    if (chosen) view.foreground = android.graphics.drawable.GradientDrawable().apply { shape = android.graphics.drawable.GradientDrawable.OVAL; setStroke(ui.dp(3), ui.color(R.color.ink)) }
-                    view.setOnClickListener {
-                        Feedback.tap(view)
-                        if (i == Profile.PHOTO) { d.dismiss(); pickPhoto() } else { Profile.set(this, "avatar", i); showPreview(); choices(); face?.greet() }
-                    }
-                    cell.addView(view, LinearLayout.LayoutParams(ui.dp(64), ui.dp(64)))
-                    row.addView(cell, ui.lp(0, -2, 1f))
-                }
-                repeat(4 - four.size) { row.addView(View(this), ui.lp(0, 1, 1f)) }
-                grid.addView(row)
-            }
-        }
-        val name = ui.input("Your name", prefs.getString("name", "")!!).apply {
-            Type.TITLE.apply(this)
-            gravity = Gravity.CENTER
-            inputType = android.text.InputType.TYPE_CLASS_TEXT or android.text.InputType.TYPE_TEXT_VARIATION_PERSON_NAME or
-                android.text.InputType.TYPE_TEXT_FLAG_CAP_WORDS
-            imeOptions = android.view.inputmethod.EditorInfo.IME_ACTION_DONE
-            filters = arrayOf(android.text.InputFilter.LengthFilter(18))
-        }
-        name.setOnEditorActionListener { v, _, _ ->
-            v.clearFocus()
-            getSystemService(android.view.inputmethod.InputMethodManager::class.java).hideSoftInputFromWindow(v.windowToken, 0)
-            face?.greet()
-            true
-        }
-        name.addTextChangedListener(object : android.text.TextWatcher {
-            override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) = Unit
-            override fun afterTextChanged(s: android.text.Editable) {
-                val before = initial()
-                prefs.edit().putString("name", s.toString().trim()).apply()
-                sayHello(true)
-                // Only the letter face depends on the name, so the rest is left alone while typing.
-                if (initial() != before) { if (Profile.look(this@openProfile) == Profile.INITIAL) showPreview(); choices() }
-            }
-        })
-        showPreview(); sayHello(false); choices()
-        sheet.addView(preview, ui.lp(top = 8))
-        sheet.addView(hello, ui.lp(top = 8))
-        sheet.addView(name, ui.lp(top = 12))
-        sheet.addView(colors, ui.lp(top = 12))
-        sheet.addView(grid, ui.lp(top = 4))
-        sheet.addView(ui.tertiary("Surprise me") {
-            Profile.set(this, "avatar", Profile.LOOKS.indices.filter { it != Profile.look(this) }.random())
-            Profile.set(this, "avatarColor", AvatarArt.backgrounds.indices.random())
-            showPreview(); choices(); face?.greet()
-        }, ui.lp(top = 8))
-        val foot = d.window!!.decorView.findViewWithTag<LinearLayout>("footer")
-        foot.visibility = View.VISIBLE
-        foot.addView(ui.primary("Done") { d.dismiss() })
-    }
-    d.setOnDismissListener { render() }
 }
 
 internal fun MainActivity.pickPhoto() {

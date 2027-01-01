@@ -237,6 +237,7 @@ class Waves(c: Context) : View(c) {
 class SpecularButton(c: Context, label: String) : TextView(c) {
     private val edge = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = px(1.5f) }
     private var sweep = 1f
+    private val slide = android.graphics.Matrix()
     private val anim = ValueAnimator.ofFloat(0f, 1f).apply {
         duration = 900; interpolator = Motion.glide
         addUpdateListener { sweep = it.animatedValue as Float; invalidate() }
@@ -255,6 +256,7 @@ class SpecularButton(c: Context, label: String) : TextView(c) {
 
     override fun onAttachedToWindow() { super.onAttachedToWindow(); if (Motion.on) anim.start() }
     override fun onDetachedFromWindow() { anim.cancel(); super.onDetachedFromWindow() }
+    override fun onSizeChanged(w: Int, h: Int, oldW: Int, oldH: Int) { super.onSizeChanged(w, h, oldW, oldH); edge.shader = null }
     override fun setEnabled(enabled: Boolean) { super.setEnabled(enabled); alpha = if (enabled) 1f else 0.45f }
 
     override fun onTouchEvent(e: MotionEvent): Boolean {
@@ -265,9 +267,11 @@ class SpecularButton(c: Context, label: String) : TextView(c) {
     }
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val x = -width + 3 * width * sweep
-        edge.shader = LinearGradient(x, 0f, x + width, height.toFloat(),
-            intArrayOf(0x33FFFFFF, 0xF2FFFFFF.toInt(), 0x33FFFFFF), null, Shader.TileMode.CLAMP)
+        // One gradient per size, slid along; making a new one every frame caused needless clean-up pauses.
+        val shine = edge.shader ?: LinearGradient(0f, 0f, width.toFloat(), height.toFloat(),
+            intArrayOf(0x33FFFFFF, 0xF2FFFFFF.toInt(), 0x33FFFFFF), null, Shader.TileMode.CLAMP).also { edge.shader = it }
+        slide.setTranslate(-width + 3 * width * sweep, 0f)
+        shine.setLocalMatrix(slide)
         val i = edge.strokeWidth
         canvas.drawRoundRect(i, i, width - i, height - i, height / 2f, height / 2f, edge)
     }

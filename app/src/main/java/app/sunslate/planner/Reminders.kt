@@ -72,10 +72,11 @@ object Reminders {
             }
             return true
         }
-        s.tasks.filter { it.remind && it.doneOn == null && it.day != null && it.start != null }
+        s.tasks.filter { it.remind && it.doneOn == null && it.day != null && it.start != null && millis(it.day!!, it.start!!) > now }
+            .sortedBy { millis(it.day!!, it.start!!) }.take(200)
             .forEach { item("t/${it.id}", millis(it.day!!, it.start!!), it.start, it.title, it.id) }
         val today = LocalDate.now()
-        s.events.filter { it.remind }.forEach { e ->
+        s.events.filter { it.remind }.take(200).forEach { e ->
             val from: LocalDate = if (e.day.isAfter(today)) e.day else today
             (0L..8L).map { from.plusDays(it) }.firstOrNull { e.occursOn(it) && item("e/${e.id}", millis(it, e.start), e.start, e.title, null) }
         }

@@ -233,7 +233,15 @@ class Ui(val c: Context) {
     }
 
     /** Bottom sheet used by every editor and chooser. */
+    private val open = LinkedHashMap<String, Dialog>()
+
+    /** Remembers a dialog under [key], and says whether one is already on screen. */
+    fun showing(key: String) = open[key]?.takeIf { it.isShowing }
+    fun track(key: String, d: Dialog) { open[key] = d }
+    fun dismissAll() { open.values.toList().forEach { runCatching { it.dismiss() } }; open.clear() }
+
     fun sheet(title: String, fill: (LinearLayout, Dialog) -> Unit): Dialog {
+        showing(title)?.let { return it } // a quick double tap must not stack two
         val d = Dialog(c, R.style.Sheet)
         val content = column().apply { setPadding(dp(20), dp(10), dp(20), dp(20)) }
         content.addView(View(c).apply { background = shape(color(R.color.line), 3) },
@@ -254,6 +262,7 @@ class Ui(val c: Context) {
             addView(foot, LinearLayout.LayoutParams(-1, -2))
         }, ViewGroup.LayoutParams(-1, -2))
         fill(content, d)
+        track(title, d)
         d.show()
         for (i in 1 until content.childCount) Motion.rise(content.getChildAt(i), i - 1)
         d.window?.apply {

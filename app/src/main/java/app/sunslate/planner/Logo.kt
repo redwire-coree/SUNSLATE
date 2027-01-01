@@ -235,6 +235,12 @@ class SunSky(c: Context, private val from: Float, private val to: Float) : View(
     }
     override fun onDetachedFromWindow() { climb.cancel(); drift.cancel(); wind.cancel(); super.onDetachedFromWindow() }
 
+    // Behind a sheet or another app the sky holds still, leaving the frames to what is in front.
+    override fun onWindowFocusChanged(focused: Boolean) {
+        super.onWindowFocusChanged(focused)
+        if (focused) { drift.resume(); wind.resume() } else { drift.pause(); wind.pause() }
+    }
+
     override fun onDraw(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()

@@ -64,7 +64,7 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
             } catch (e: Exception) { error = "That change could not be saved." }
             try {
                 val snap = load()
-                Reminders.sync(app, snap)
+                runCatching { Reminders.sync(app, snap) } // a reminder problem must not hide saved changes
                 main.post {
                     val changed = !loaded || snap != data
                     data = snap; loaded = true

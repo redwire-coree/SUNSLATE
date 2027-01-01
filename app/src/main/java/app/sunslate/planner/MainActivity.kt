@@ -1,5 +1,6 @@
 package app.sunslate.planner
 
+import kotlin.concurrent.thread
 import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -171,6 +172,9 @@ class MainActivity : Activity() {
         prefs.edit().putBoolean("askedNotifications", true).apply()
         askForNotifications()
     }
+
+    // Sheets and full screens are closed with the activity, so none is left behind pointing at it.
+    override fun onDestroy() { ui.dismissAll(); super.onDestroy() }
 
     override fun onStop() { store.onChange = null; store.onError = null; super.onStop() }
 
@@ -377,7 +381,14 @@ class MainActivity : Activity() {
         val uri = data?.data ?: return
         if (result != RESULT_OK) return
         if (request == 3) {
-            if (Profile.savePhoto(this, uri)) { render(); openProfile() } else notice("That picture could not be opened.")
+            // Decoding a large picture can take a moment, so it happens off the main thread.
+            thread {
+                val ok = Profile.savePhoto(this, uri)
+                runOnUiThread {
+                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (ok) { render(); openProfile() } else notice("That picture could not be opened.")
+                }
+            }
             return
         }
         if (request == 1) {
