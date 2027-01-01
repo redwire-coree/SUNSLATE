@@ -12,9 +12,10 @@ internal fun MainActivity.plan() {
     val today = LocalDate.now()
     val head = ui.row()
     head.addView(ui.title(day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "MMMM" else "MMM yyyy"))), ui.lp(0, -2, 1f))
-    if (!month) {
-        head.addView(ui.icon(R.drawable.ic_back, "Previous week") { pick(day.minusWeeks(1)) })
-        head.addView(ui.icon(R.drawable.ic_next, "Next week") { pick(day.plusWeeks(1)) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(8); (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8) })
+    run {
+        val unit = if (month) "month" else "week"
+        head.addView(ui.icon(R.drawable.ic_back, "Previous $unit") { pick(if (month) day.minusMonths(1) else day.minusWeeks(1)) })
+        head.addView(ui.icon(R.drawable.ic_next, "Next $unit") { pick(if (month) day.plusMonths(1) else day.plusWeeks(1)) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(8); (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8) })
     }
     head.addView(ui.button(if (month) "Week" else "Month") { month = !month; seen.clear(); render(0) }, ui.lp(-2, -2))
     body.addView(head, ui.lp(top = 8))
@@ -82,11 +83,6 @@ private fun MainActivity.monthGrid() {
         if (i % 7 == 6) { grid.addView(week); week = ui.row() }
     }
     show(grid, "grid", 10)
-    val arrows = ui.row()
-    arrows.addView(ui.icon(R.drawable.ic_back, "Previous month") { pick(day.minusMonths(1)) })
-    arrows.addView(View(this), ui.lp(0, 1, 1f))
-    arrows.addView(ui.icon(R.drawable.ic_next, "Next month") { pick(day.plusMonths(1)) })
-    body.addView(arrows, ui.lp(top = 6))
 }
 
 internal fun MainActivity.suggest() {

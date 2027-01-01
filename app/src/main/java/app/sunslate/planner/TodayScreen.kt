@@ -26,7 +26,7 @@ internal fun MainActivity.today() {
         who.maxWidth = resources.displayMetrics.widthPixels - ui.dp(130)
         addView(who, LinearLayout.LayoutParams(-2, -2))
         addView(avatarBadge(shining, mine.size + routine.size), LinearLayout.LayoutParams(ui.dp(72), ui.dp(72)).apply { marginStart = ui.dp(6) })
-    })
+    }, ui.lp().apply { if (name.isNotEmpty()) { topMargin = -ui.dp(12); bottomMargin = -ui.dp(10) } })
 
     val late = s.tasks.filter { Rules.needsAttention(it, today) }.sortedBy { it.due ?: it.day }
     val lateIds = late.mapTo(HashSet()) { it.id }
