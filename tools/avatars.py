@@ -30,13 +30,17 @@ LIP = '#5A2320'
 
 # ---- parts. Colours are names resolved on the phone: skin hair hat top, with -dNN darker, -lNN lighter ----
 HAIR_NAMES = ['Shaved', 'Short', 'Spiky', 'Curly', 'Swept', 'Long', 'Bun', 'Bob', 'Ponytail', 'Afro', 'Side part', 'Braids',
-              'Headscarf', 'Cap', 'Turban', 'Beanie']
+              'Headscarf', 'Cap', 'Turban', 'Beanie',
+              'Long wavy', 'Pixie', 'Space buns', 'Mohawk', 'Top knot', 'Long curls']
 HEADWEAR = (12, 13, 14, 15)
 EYE_NAMES = ['Bright eyes', 'Lashes', 'Button eyes', 'Sleepy eyes']
-MOUTH_NAMES = ['Smile', 'Grin', 'Soft smile', 'Cheeky']
+MOUTH_NAMES = ['Smile', 'Grin', 'Soft smile', 'Cheeky', 'Wow', 'Smirk']
 BEARD_NAMES = ['No beard', 'Full beard', 'Moustache', 'Stubble', 'Goatee']
 GLASSES_NAMES = ['No glasses', 'Round glasses', 'Square glasses', 'Sunglasses']
-EXTRA_NAMES = ['No extra', 'Studs', 'Hoops', 'Headphones', 'Freckles', 'Bow']
+EXTRA_NAMES = ['No extra', 'Studs', 'Hoops', 'Headphones', 'Freckles', 'Bow', 'Flower']
+SHAPE_NAMES = ['Classic', 'Round', 'Oval', 'Square']
+BROW_NAMES = ['Arched', 'Straight', 'Bold', 'Curious']
+PATTERN_NAMES = ['Plain', 'Sunburst', 'Dots', 'Hills', 'Rings', 'Sparkles']
 TOP_NAMES = ['T-shirt', 'Hoodie', 'Collar shirt', 'V-neck']
 
 def curls(points, r): return [F('hair', ell(x, y, r)) for x, y in points]
@@ -53,6 +57,10 @@ def hair_back(i):
             out += [F('hair', ell(x, 44 + 9.5*n, 7, 6)) for n in range(5)] + [F('#FFC933', box(x-3.5, 87.5, x+3.5, 92, 2))]
         return out
     if i == 12: return [F('hat', box(17, 13, 83, 100, 33, 6))]
+    if i == 16: return [F('hair', P('M', 20, 44, 'C', 20, 5, 80, 5, 80, 44, 'C', 90, 56, 76, 62, 86, 74, 'C', 92, 86, 76, 94, 66, 86, 'L', 34, 86, 'C', 24, 94, 8, 86, 14, 74, 'C', 24, 62, 10, 56, 20, 44, 'Z'))]
+    if i == 18: return [F('hair', ell(x, 18, 11.5)) for x in (27, 73)] + [S('hair-l16', 2.2, P('M', x-6, 16, 'Q', x, 9, x+6, 16)) for x in (27, 73)]
+    if i == 20: return [F('hair', ell(50, 11, 9, 8)), S('hair-l16', 2, P('M', 45, 9, 'Q', 50, 5, 55, 9))]
+    if i == 21: return [F('hair', box(21, 18, 79, 82, 29, 14))] + curls([(21, 42), (18, 55), (20, 68), (23, 80), (33, 85), (79, 42), (82, 55), (80, 68), (77, 80), (67, 85)], 9)
     return []
 
 def hair_front(i):
@@ -91,6 +99,15 @@ def hair_front(i):
                         F('hat-d30', P('M', 50, 27, 'L', 45, 19, 'L', 55, 19, 'Z'))]
     if i == 15: return cap_top() + [F('hat', P('M', 24, 33, 'C', 22, 4, 78, 4, 76, 33, 'Z')), F('hat-d22', box(22.5, 27, 77.5, 39, 5.5))] + \
                        [S('hat-l16', 1.6, P('M', x, 30, 'L', x, 36)) for x in (31, 40.5, 50, 59.5, 69)] + [F('hat-l30', ell(50, 8, 6))]
+    wavy = P('M', 23, 52, 'C', 17, 25, 31, 12, 51, 12, 'C', 72, 12, 83, 27, 77, 52, 'C', 70, 46, 72, 38, 65, 30, 'C', 60, 39, 49, 33, 45, 27, 'C', 41, 36, 34, 41, 28, 38, 'C', 29, 44, 27, 49, 23, 52, 'Z')
+    if i == 16: return [F('hair', wavy), S('hair-l16', 2.6, P('M', 33, 23, 'C', 40, 17, 48, 21, 56, 17))]
+    if i == 17: return [F('hair', P('M', 24, 50, 'C', 18, 24, 32, 12, 52, 12, 'C', 74, 12, 82, 28, 76, 48, 'L', 71, 44, 'C', 71, 36, 68, 30, 62, 27, 'C', 56, 38, 42, 43, 30, 41, 'C', 31, 45, 28, 49, 24, 50, 'Z')),
+                        S('hair-l16', 2.4, P('M', 40, 33, 'C', 47, 32, 54, 28, 58, 23))]
+    if i == 18: return [F('hair', P('M', 24, 47, 'C', 20, 22, 35, 15, 50, 15, 'C', 65, 15, 80, 22, 76, 47, 'C', 70, 33, 60, 27, 50, 27, 'C', 40, 27, 30, 33, 24, 47, 'Z')), S('hair-l16', 1.8, P('M', 50, 16, 'L', 50, 27))]
+    if i == 19: return hair_front(0) + [F('hair', P('M', 40, 31, 'C', 36, 14, 42, 2, 56, 3, 'C', 66, 5, 66, 18, 60, 31, 'C', 54, 27, 46, 27, 40, 31, 'Z')), S('hair-l16', 2.4, P('M', 45, 20, 'Q', 47, 10, 55, 8))]
+    if i == 20: return [F('skin-h38', P('M', 26, 42, 'C', 26, 24, 35, 19, 50, 19, 'C', 65, 19, 74, 24, 74, 42, 'C', 68, 31, 58, 29, 50, 29, 'C', 42, 29, 32, 31, 26, 42, 'Z')),
+                        F('hair', P('M', 34, 24, 'C', 40, 16, 60, 16, 66, 24, 'C', 58, 29, 42, 29, 34, 24, 'Z'))]
+    if i == 21: return (curls([(29, 32), (36, 23), (46, 19), (57, 19), (66, 24), (72, 33)], 9) + [S('hair-l16', 2.2, P('M', x-3.5, y, 'Q', x, y-4.5, x+3.5, y)) for x, y in [(38, 20), (55, 17), (68, 28)]])
     return []
 
 def top(i):
@@ -110,7 +127,28 @@ def ears():
     out = []
     for x in (25, 75): out += [F('skin', ell(x, 49, 6, 7)), F('skin-d18', ell(x, 49, 2.6, 3.6))]
     return out
-def head(): return [F('skin', box(26, 21, 74, 73, 21, 23))]
+SHAPES = [(26, 21, 74, 73, 21, 23), (23.5, 23, 76.5, 74, 26.5, 27), (29, 18, 71, 78, 21, 28), (25.5, 21, 74.5, 74, 14, 9)]
+def head(i):
+    l, t, r, b, u, d = SHAPES[i]
+    shade = P('M', r, 42, 'L', r, b-d, 'C', r, b-d*(1-K), r-d*(1-K), b, r-d, b, 'C', r-8, b-5, r-4.5, b-d+1, r-4.5, 42, 'Z')
+    return [F('skin', box(l, t, r, b, u, d)), F('skin-d08', shade)]
+
+def pattern(i):
+    if i == 1:
+        import math
+        rays = []
+        for k in range(12):
+            a, w = math.radians(k*30), math.radians(7)
+            rays.append(F('bg-l18', P('M', 50, 48, 'L', 50+75*math.cos(a-w), 48+75*math.sin(a-w), 'L', 50+75*math.cos(a+w), 48+75*math.sin(a+w), 'Z')))
+        return rays
+    if i == 2: return [F('bg-l24', ell(x + (7 if (y // 16) % 2 else 0), y, 2.6)) for y in range(8, 96, 16) for x in range(6, 100, 17)]
+    if i == 3: return [F('bg-l22', ell(78, 22, 10)), F('bg-d12', P('M', -2, 74, 'C', 18, 56, 40, 60, 58, 76, 'L', 58, 102, 'L', -2, 102, 'Z')),
+                       F('bg-d22', P('M', 30, 84, 'C', 55, 62, 82, 62, 102, 76, 'L', 102, 102, 'L', 30, 102, 'Z'))]
+    if i == 4: return [F('bg-l10', ell(50, 50, 44)), F('bg-l20', ell(50, 50, 34)), F('bg-l30', ell(50, 50, 24))]
+    if i == 5:
+        def star(x, y, r): return F('#FFFFFF', P('M', x, y-r, 'Q', x, y, x+r, y, 'Q', x, y, x, y+r, 'Q', x, y, x-r, y, 'Q', x, y, x, y-r, 'Z'))
+        return [star(x, y, r) for x, y, r in [(15, 28, 6), (85, 22, 7.5), (88, 58, 4.5), (11, 60, 4), (27, 11, 3.5), (72, 8, 3)]]
+    return []
 
 def beard(i):
     moustache = F('hair', P('M', 50, 58.5, 'C', 56, 56.5, 62, 60, 62, 63, 'C', 57, 61, 54, 62, 50, 61.5, 'C', 46, 62, 43, 61, 38, 63, 'C', 38, 60, 44, 56.5, 50, 58.5, 'Z'))
@@ -144,12 +182,18 @@ def extra(i):
     if i == 5:
         bow = '#FF4F7B'
         return [], [F(bow, P('M', 68, 22, 'C', 58, 12, 56, 32, 68, 25, 'Z')), F(bow, P('M', 68, 22, 'C', 80, 12, 82, 33, 68, 25, 'Z')), F('#D92E5C', ell(68, 23.5, 3.4))]
+    if i == 6:
+        petals = [(22.5+5*dx, 30+5*dy) for dx, dy in [(0, -1), (0.95, -0.31), (0.59, 0.81), (-0.59, 0.81), (-0.95, -0.31)]]
+        return [], [F('#FFFFFF', ell(x, y, 3.8)) for x, y in petals] + [F('#FFC933', ell(22.5, 30, 3))]
     return [], []
 
-def brows_nose(covered):
-    by = 42 if covered else 37.5
-    return [S('brow', 3.2, P('M', 35, by+1, 'Q', 40, by-2.4, 45, by)), S('brow', 3.2, P('M', 55, by, 'Q', 60, by-2.4, 65, by+1)),
-            F('skin-d18', P('M', 47, 54.5, 'C', 47, 52.5, 53, 52.5, 53, 54.5, 'C', 53, 58.5, 47, 58.5, 47, 54.5, 'Z'))]
+def brows(i, covered=False):
+    y = 42 if covered else 37.5
+    if i == 1: return [S('brow', 3.2, P('M', 35, y, 'L', 45, y-0.6)), S('brow', 3.2, P('M', 55, y-0.6, 'L', 65, y))]
+    if i == 2: return [S('brow', 5, P('M', 35, y+0.6, 'Q', 40, y-2.4, 45, y-0.4)), S('brow', 5, P('M', 55, y-0.4, 'Q', 60, y-2.4, 65, y+0.6))]
+    if i == 3: return [S('brow', 3.2, P('M', 35, y+0.5, 'Q', 40, y-1, 45, y+0.5)), S('brow', 3.2, P('M', 55, y-2, 'Q', 60, y-6.5, 65, y-2.5))]
+    return [S('brow', 3.2, P('M', 35, y+1, 'Q', 40, y-2.4, 45, y)), S('brow', 3.2, P('M', 55, y, 'Q', 60, y-2.4, 65, y+1))]
+def nose(): return [F('skin-d18', P('M', 47, 54.5, 'C', 47, 52.5, 53, 52.5, 53, 54.5, 'C', 53, 58.5, 47, 58.5, 47, 54.5, 'Z')), F('skin-l30', ell(48.6, 54.2, 1))]
 def blush(): return [F('skin-p30', ell(33, 58, 4.4, 2.8)), F('skin-p30', ell(67, 58, 4.4, 2.8))]
 
 def mouth(i):
@@ -158,13 +202,15 @@ def mouth(i):
     if i == 1: return [F(LIP, P('M', 39, 60, 'L', 61, 60, 'C', 61, 75, 39, 75, 39, 60, 'Z')), F('#FFFFFF', box(41.5, 60, 58.5, 63.2, 1.5)),
                        F('#FF8087', P('M', 43.5, 69, 'Q', 50, 64.5, 56.5, 69, 'Q', 50, 74, 43.5, 69, 'Z'))]
     if i == 2: return [S(LIP, 2.8, P('M', 43, 63, 'Q', 50, 69, 57, 63))]
+    if i == 4: return [F(LIP, ell(50, 65.5, 4.6, 5.4)), F('#FF8087', ell(50, 68.3, 2.9, 1.9))]
+    if i == 5: return [S(LIP, 2.8, P('M', 43, 65, 'C', 48, 67.5, 55, 66.5, 58.5, 62))]
     return [F('#FF8087', P('M', 49, 65, 'C', 49, 73, 59, 73, 58, 64, 'Z')), S('#D9535F', 1, P('M', 53.5, 66, 'L', 53.7, 69.5)), S(LIP, 2.8, P('M', 42, 62, 'Q', 50, 69, 59, 63))]
 
 # ---- the sixteen ready-made faces, in the order saved choices use ----
 # skin, hair, hair colour, hat colour, eyes, eye colour, mouth, beard, glasses, extra, top, top colour
-ORDER = ['skin', 'hair', 'hairColor', 'hat', 'eyes', 'eyeColor', 'mouth', 'beard', 'glasses', 'extra', 'top', 'topColor']
+ORDER = ['skin', 'hair', 'hairColor', 'hat', 'eyes', 'eyeColor', 'mouth', 'beard', 'glasses', 'extra', 'top', 'topColor', 'shape', 'brows', 'pattern']
 def face(skin, hair, hc, top_color, hat=0, eyes=0, eye=0, mouth_=0, beard_=0, glass=0, extra_=0, top_=0):
-    return [skin, hair, hc, hat, eyes, eye, mouth_, beard_, glass, extra_, top_, top_color]
+    return [skin, hair, hc, hat, eyes, eye, mouth_, beard_, glass, extra_, top_, top_color, 0, 0, 0]
 PRESETS = [
     ('Short hair', face(1, 1, 2, 0), 3), ('Spiky hair', face(2, 2, 0, 1), 0), ('Curly hair', face(6, 3, 1, 2), 2),
     ('Beard and glasses', face(3, 4, 3, 3, beard_=1, glass=2), 4), ('Long hair', face(0, 5, 3, 4, eyes=1, extra_=1), 6),
@@ -180,9 +226,9 @@ def parts(p):
     h, b = v['hair'], v['beard']
     low_beard, tash = beard(b)
     ex_under, ex_over = extra(v['extra'])
-    under = hair_back(h) + top(v['top']) + neck()
+    under = pattern(v['pattern']) + hair_back(h) + top(v['top']) + neck()
     if h != 12: under += collar(v['top']) + ears()
-    under += head() + ex_under + low_beard + hair_front(h) + brows_nose(h in (13, 15)) + tash
+    under += head(v['shape']) + ex_under + low_beard + hair_front(h) + brows(v['brows'], h in (13, 15)) + nose() + tash
     if not tash: under += blush()
     return under, mouth(v['mouth']), glasses(v['glasses']) + ex_over
 
@@ -195,6 +241,7 @@ def colour(name, v):
     skin, hair = SKINS[v['skin']], HAIRS[v['hairColor']]
     if name == 'brow': return INK if v['hair'] in (0, 12) else mix(hair, '#3A1408', 0.25)
     base, _, change = name.partition('-')
+    if base == 'bg': return mix(BACKGROUNDS[v['bg']][1], '#3A1408' if change[0] == 'd' else '#FFFFFF', int(change[1:]) / 100)
     c = {'skin': skin, 'hair': hair, 'hat': CLOTHS[v['hat']], 'top': CLOTHS[v['topColor']]}[base]
     if not change: return c
     target = {'d': '#3A1408', 'l': '#FFFFFF', 'h': hair, 'p': '#FF4F6D'}[change[0]]
@@ -227,6 +274,7 @@ def write_kotlin():
            ints('backgrounds', [c for _, c in BACKGROUNDS]), ints('skins', SKINS), ints('hairs', HAIRS), ints('cloths', CLOTHS), ints('eyeColors', EYE_COLORS),
            names('backgroundNames', [n for n, _ in BACKGROUNDS]), names('hairNames', HAIR_NAMES), names('eyeNames', EYE_NAMES), names('mouthNames', MOUTH_NAMES),
            names('beardNames', BEARD_NAMES), names('glassesNames', GLASSES_NAMES), names('extraNames', EXTRA_NAMES), names('topNames', TOP_NAMES),
+           names('shapeNames', SHAPE_NAMES), names('browNames', BROW_NAMES), names('patternNames', PATTERN_NAMES),
            names('presetNames', [n for n, _, _ in PRESETS]),
            '    val presets = listOf(\n%s\n    )' % '\n'.join('        intArrayOf(%s),' % ', '.join(map(str, p)) for _, p, _ in PRESETS),
            table('hairBack', [hair_back(i) for i in range(len(HAIR_NAMES))]), table('hairFront', [hair_front(i) for i in range(len(HAIR_NAMES))]),
@@ -235,13 +283,15 @@ def write_kotlin():
            table('glasses', [glasses(i) for i in range(len(GLASSES_NAMES))]),
            table('extrasUnder', [extra(i)[0] for i in range(len(EXTRA_NAMES))]), table('extrasOver', [extra(i)[1] for i in range(len(EXTRA_NAMES))]),
            table('mouths', [mouth(i) for i in range(len(MOUTH_NAMES))]),
-           '    val neck = %s' % one(neck()), '    val ears = %s' % one(ears()), '    val head = %s' % one(head()), '    val blush = %s' % one(blush()),
-           '    val brows = %s' % one(brows_nose(False)), '    val browsLow = %s' % one(brows_nose(True)), '}']
+           '    val neck = %s' % one(neck()), '    val ears = %s' % one(ears()), table('heads', [head(i) for i in range(len(SHAPE_NAMES))]), table('patterns', [pattern(i) for i in range(len(PATTERN_NAMES))]), '    val blush = %s' % one(blush()),
+           table('brows', [brows(i) for i in range(len(BROW_NAMES))]), table('browsLow', [brows(i, True) for i in range(len(BROW_NAMES))]),
+           '    val nose = %s' % one(nose()), '}']
     open(os.path.join(HERE, '../app/src/main/java/app/sunslate/planner/AvatarArt.kt'), 'w').write('\n'.join(out) + '\n')
 
 _clip = [0]
 def portrait(p, bg, happy=False):
     v = dict(zip(ORDER, p))
+    v['bg'] = [c for _, c in BACKGROUNDS].index(bg)
     under, m, over = parts(p)
     low = v['beard'] in (1, 4)
     if happy: m = mouth(1)

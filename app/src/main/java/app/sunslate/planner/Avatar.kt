@@ -25,6 +25,7 @@ object Profile {
     /** Order of the choices inside a face: the same order as AvatarArt.presets. */
     const val SKIN = 0; const val HAIR = 1; const val HAIR_COLOR = 2; const val HAT_COLOR = 3; const val EYES = 4; const val EYE_COLOR = 5
     const val MOUTH = 6; const val BEARD = 7; const val GLASSES = 8; const val EXTRA = 9; const val TOP = 10; const val TOP_COLOR = 11
+    const val SHAPE = 12; const val BROWS = 13; const val PATTERN = 14
 
     private fun prefs(c: Context) = c.getSharedPreferences("settings", Context.MODE_PRIVATE)
     fun look(c: Context) = prefs(c).getInt("avatar", INITIAL)
@@ -35,7 +36,8 @@ object Profile {
     /** How many choices each part has; a saved number outside this falls back to the first. */
     val sizes: IntArray get() = AvatarArt.run {
         intArrayOf(skins.size, hairNames.size, hairs.size, cloths.size, eyeNames.size, eyeColors.size,
-            mouthNames.size, beardNames.size, glassesNames.size, extraNames.size, topNames.size, cloths.size)
+            mouthNames.size, beardNames.size, glassesNames.size, extraNames.size, topNames.size, cloths.size,
+            shapeNames.size, browNames.size, patternNames.size)
     }
 
     /** The face on show, whether it is a ready-made one or one the user built. */
@@ -93,13 +95,14 @@ private const val INK = 0xFF33201C.toInt()
 private const val DEEP = 0xFF3A1408.toInt()
 
 /** Turns a colour name from the art into this face's colour: "hair-d22" is the hair, 22% darker. */
-private fun colour(name: String, p: IntArray): Int {
+private fun colour(name: String, p: IntArray, back: Int): Int {
     if (name.startsWith("#")) return Color.parseColor(name)
     val hair = AvatarArt.hairs[p[Profile.HAIR_COLOR]]
     if (name == "brow") return if (p[Profile.HAIR] == 0 || p[Profile.HAIR] == 12) INK else mix(hair, DEEP, 0.25f)
     val base = when (name.substringBefore('-')) {
         "skin" -> AvatarArt.skins[p[Profile.SKIN]]
         "hair" -> hair
+        "bg" -> back
         "hat" -> AvatarArt.cloths[p[Profile.HAT_COLOR]]
         else -> AvatarArt.cloths[p[Profile.TOP_COLOR]]
     }
@@ -151,6 +154,7 @@ class AvatarView(
     private val atop = PorterDuffXfermode(PorterDuff.Mode.SRC_ATOP)
     private var blink = 1f
     private var gaze = 0f
+    private var bob = 0f
     private var wink = false
     private val happy = day != null && day.second > 0 && day.first >= day.second
 
@@ -175,7 +179,9 @@ class AvatarView(
                 if (d < 0.015f) lid = (d / 0.015f).coerceAtLeast(0.12f)
             }
             val side = when { t in 0.40f..0.50f -> -1f; t in 0.50f..0.58f -> 1f; else -> 0f }
-            if (lid != blink || side != gaze) { blink = lid; gaze = side; invalidate() }
+            // Two slow breaths for each round of blinks.
+            val breath = kotlin.math.sin(t * 4 * Math.PI).toFloat() * 0.7f
+            if (lid != blink || side != gaze || kotlin.math.abs(breath - bob) > 0.08f) { blink = lid; gaze = side; bob = breath; invalidate() }
         }
     }
 
@@ -267,7 +273,7 @@ class AvatarView(
         val p = parts
         fun draw(specs: List<String>) = specs.forEach {
             val s = shape(it)
-            paint.color = colour(s.color, p)
+            paint.color = colour(s.color, p, AvatarArt.backgrounds[color])
             if (s.stroke > 0f) {
                 paint.style = Paint.Style.STROKE; paint.strokeWidth = s.stroke
                 paint.strokeCap = Paint.Cap.ROUND; paint.strokeJoin = Paint.Join.ROUND
@@ -277,10 +283,15 @@ class AvatarView(
         val hair = p[Profile.HAIR]
         val beard = p[Profile.BEARD]
         val art = AvatarArt
-        draw(art.hairBack[hair]); draw(art.tops[p[Profile.TOP]]); draw(art.neck)
+        draw(art.patterns[p[Profile.PATTERN]])
+        // The head rises and falls a touch over still shoulders, like breathing.
+        fun headwards(block: () -> Unit) { canvas.save(); canvas.translate(0f, bob); block(); canvas.restore() }
+        headwards { draw(art.hairBack[hair]) }
+        draw(art.tops[p[Profile.TOP]]); draw(art.neck)
         if (hair != 12) { draw(art.collars[p[Profile.TOP]]); draw(art.ears) } // a headscarf covers both
-        draw(art.head); draw(art.extrasUnder[p[Profile.EXTRA]]); draw(art.beardsUnder[beard]); draw(art.hairFront[hair])
-        draw(if (hair == 13 || hair == 15) art.browsLow else art.brows)
+        canvas.save(); canvas.translate(0f, bob)
+        draw(art.heads[p[Profile.SHAPE]]); draw(art.extrasUnder[p[Profile.EXTRA]]); draw(art.beardsUnder[beard]); draw(art.hairFront[hair])
+        draw((if (hair == 13 || hair == 15) art.browsLow else art.brows)[p[Profile.BROWS]]); draw(art.nose)
         draw(art.moustaches[beard])
         if (art.moustaches[beard].isEmpty()) draw(art.blush)
         eye(canvas, 40f, happy)
@@ -290,6 +301,7 @@ class AvatarView(
         draw(art.mouths[if (happy || wink) 1 else p[Profile.MOUTH]])
         canvas.restore()
         draw(art.glasses[p[Profile.GLASSES]]); draw(art.extrasOver[p[Profile.EXTRA]])
+        canvas.restore()
         paint.style = Paint.Style.FILL
     }
 

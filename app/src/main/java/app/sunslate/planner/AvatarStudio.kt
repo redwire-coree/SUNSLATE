@@ -18,7 +18,7 @@ import android.widget.HorizontalScrollView
 import android.widget.LinearLayout
 import android.widget.ScrollView
 
-private val CATEGORIES = listOf("Faces", "Skin", "Hair", "Eyes", "Mouth", "Beard", "Glasses", "Extras", "Clothes", "Colour")
+private val CATEGORIES = listOf("Faces", "Face", "Hair", "Eyes", "Brows", "Mouth", "Beard", "Glasses", "Extras", "Clothes", "Background")
 
 /**
  * The avatar studio. The face and name stay at the top while the choices scroll underneath,
@@ -107,7 +107,7 @@ internal fun MainActivity.openProfile() {
         fun update() {
             val mine = Profile.parts(this)
             holder.isSelected = mine[part] == value && Profile.look(this) != Profile.PHOTO && Profile.look(this) != Profile.INITIAL
-            holder.foreground = if (holder.isSelected) ring(3, ui.color(R.color.accent)) else null
+            holder.foreground = if (holder.isSelected) Chosen(ui.color(R.color.accent), ui.dp(3).toFloat()) else null
             v.parts = mine.also { it[part] = value }
         }
         update(); refresh += ::update
@@ -150,7 +150,7 @@ internal fun MainActivity.openProfile() {
                 else -> AvatarView(this, i, Profile.color(this), initialOf(name()))
             }
             view.contentDescription = when (i) { Profile.PHOTO -> "Use my photo"; Profile.INITIAL -> "My initial"; else -> AvatarArt.presetNames[i] }
-            fun update() { view.foreground = if (Profile.look(this) == i) ring(3, ui.color(R.color.accent)) else null }
+            fun update() { view.foreground = if (Profile.look(this) == i) Chosen(ui.color(R.color.accent), ui.dp(3).toFloat()) else null }
             update(); refresh += ::update
             view.setOnClickListener {
                 Feedback.tap(view)
@@ -163,23 +163,27 @@ internal fun MainActivity.openProfile() {
 
     fun draw() {
         panel.removeAllViews(); refresh.clear()
-        val hat = Profile.parts(this)[Profile.HAIR] >= 12
+        val hat = Profile.parts(this)[Profile.HAIR] in 12..15
         when (category) {
             0 -> ready()
-            1 -> partColours("Skin tone", Profile.SKIN, AvatarArt.skins)
+            1 -> { partColours("Skin tone", Profile.SKIN, AvatarArt.skins); heading("Face shape"); partGrid(AvatarArt.shapeNames, Profile.SHAPE) }
             2 -> {
                 partColours("Hair colour", Profile.HAIR_COLOR, AvatarArt.hairs)
                 if (hat) partColours("Headwear colour", Profile.HAT_COLOR, AvatarArt.cloths)
                 heading("Style"); partGrid(AvatarArt.hairNames, Profile.HAIR)
             }
             3 -> { partColours("Eye colour", Profile.EYE_COLOR, AvatarArt.eyeColors); heading("Shape"); partGrid(AvatarArt.eyeNames, Profile.EYES) }
-            4 -> partGrid(AvatarArt.mouthNames, Profile.MOUTH)
-            5 -> partGrid(AvatarArt.beardNames, Profile.BEARD)
-            6 -> partGrid(AvatarArt.glassesNames, Profile.GLASSES)
-            7 -> partGrid(AvatarArt.extraNames, Profile.EXTRA)
-            8 -> { partColours("Clothes colour", Profile.TOP_COLOR, AvatarArt.cloths); heading("Style"); partGrid(AvatarArt.topNames, Profile.TOP) }
-            else -> swatches("Background", AvatarArt.backgrounds, AvatarArt.backgroundNames, { Profile.color(this) }) {
-                remember(); Profile.set(this, "avatarColor", it); changed(); draw()
+            4 -> partGrid(AvatarArt.browNames, Profile.BROWS)
+            5 -> partGrid(AvatarArt.mouthNames, Profile.MOUTH)
+            6 -> partGrid(AvatarArt.beardNames, Profile.BEARD)
+            7 -> partGrid(AvatarArt.glassesNames, Profile.GLASSES)
+            8 -> partGrid(AvatarArt.extraNames, Profile.EXTRA)
+            9 -> { partColours("Clothes colour", Profile.TOP_COLOR, AvatarArt.cloths); heading("Style"); partGrid(AvatarArt.topNames, Profile.TOP) }
+            else -> {
+                swatches("Colour", AvatarArt.backgrounds, AvatarArt.backgroundNames, { Profile.color(this) }) {
+                    remember(); Profile.set(this, "avatarColor", it); changed(); draw()
+                }
+                heading("Pattern"); partGrid(AvatarArt.patternNames, Profile.PATTERN)
             }
         }
         list.scrollTo(0, 0)
@@ -222,7 +226,7 @@ internal fun MainActivity.openProfile() {
         val sizes = Profile.sizes
         val next = IntArray(sizes.size) { (0 until sizes[it]).random() }
         // Keep extras occasional, so a surprise looks like a person and not everything at once.
-        for (part in listOf(Profile.BEARD, Profile.GLASSES, Profile.EXTRA)) if ((0..2).random() != 0) next[part] = 0
+        for (part in listOf(Profile.BEARD, Profile.GLASSES, Profile.EXTRA, Profile.PATTERN)) if ((0..2).random() != 0) next[part] = 0
         Profile.build(this, next)
         Profile.set(this, "avatarColor", AvatarArt.backgrounds.indices.random())
         changed(); draw()
@@ -289,4 +293,28 @@ internal fun MainActivity.openProfile() {
     d.show()
     d.window?.setLayout(-1, -1)
     d.window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE or WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN)
+}
+
+/** A ring round the chosen face with a small tick on its shoulder. */
+private class Chosen(private val colour: Int, private val line: Float) : android.graphics.drawable.Drawable() {
+    private val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
+    override fun draw(canvas: android.graphics.Canvas) {
+        val w = bounds.width().toFloat()
+        val r = w / 2f - line / 2f
+        paint.style = android.graphics.Paint.Style.STROKE; paint.strokeWidth = line; paint.color = colour
+        canvas.drawCircle(w / 2f, bounds.height() / 2f, r, paint)
+        val x = w * 0.83f
+        val y = bounds.height() * 0.83f
+        val dot = w * 0.15f
+        paint.style = android.graphics.Paint.Style.FILL
+        canvas.drawCircle(x, y, dot, paint)
+        paint.style = android.graphics.Paint.Style.STROKE; paint.color = android.graphics.Color.WHITE
+        paint.strokeCap = android.graphics.Paint.Cap.ROUND
+        canvas.drawLine(x - dot * 0.45f, y, x - dot * 0.1f, y + dot * 0.35f, paint)
+        canvas.drawLine(x - dot * 0.1f, y + dot * 0.35f, x + dot * 0.48f, y - dot * 0.32f, paint)
+    }
+    override fun setAlpha(alpha: Int) { paint.alpha = alpha }
+    override fun setColorFilter(filter: android.graphics.ColorFilter?) { paint.colorFilter = filter }
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity() = android.graphics.PixelFormat.TRANSLUCENT
 }
