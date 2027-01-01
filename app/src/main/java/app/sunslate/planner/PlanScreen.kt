@@ -11,7 +11,11 @@ import java.time.format.DateTimeFormatter
 internal fun MainActivity.plan() {
     val today = LocalDate.now()
     val head = ui.row()
-    head.addView(ui.title(day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))), ui.lp(0, -2, 1f))
+    head.addView(ui.title(day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "MMMM" else "MMM yyyy"))), ui.lp(0, -2, 1f))
+    if (!month) {
+        head.addView(ui.icon(R.drawable.ic_back, "Previous week") { pick(day.minusWeeks(1)) })
+        head.addView(ui.icon(R.drawable.ic_next, "Next week") { pick(day.plusWeeks(1)) }.apply { (layoutParams as LinearLayout.LayoutParams).marginStart = ui.dp(8); (layoutParams as LinearLayout.LayoutParams).marginEnd = ui.dp(8) })
+    }
     head.addView(ui.button(if (month) "Week" else "Month") { month = !month; seen.clear(); render(0) }, ui.lp(-2, -2))
     body.addView(head, ui.lp(top = 8))
     if (month) monthGrid() else weekStrip()
@@ -50,13 +54,7 @@ private fun MainActivity.weekStrip() {
     val from = lastNumbers.put("weekday", index) ?: index
     val strip = WeekStrip(this, days, index, from, { hasItems(it) }, { pick(it) }) { pick(day.plusWeeks(it.toLong())) }
     show(strip, "week", 10)
-    val arrows = ui.row()
-    arrows.addView(ui.icon(R.drawable.ic_back, "Previous week") { pick(day.minusWeeks(1)) })
-    arrows.addView(ui.tertiary("Back to today") { pick(LocalDate.now()) }.apply {
-        visibility = if (day == LocalDate.now()) View.INVISIBLE else View.VISIBLE
-    }, ui.lp(0, -2, 1f))
-    arrows.addView(ui.icon(R.drawable.ic_next, "Next week") { pick(day.plusWeeks(1)) })
-    body.addView(arrows, ui.lp(top = 6))
+    if (day != LocalDate.now()) body.addView(ui.tertiary("Back to today") { pick(LocalDate.now()) }, ui.lp(top = 4))
 }
 
 private fun MainActivity.monthGrid() {

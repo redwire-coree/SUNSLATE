@@ -228,7 +228,7 @@ class MainActivity : Activity() {
             val line = when (tab) { "Plan" -> "One day at a time."; "Habits" -> "Small steps, every sunrise."; else -> "Make your day feel lighter." }
             val sign = Signature(this, line)
             signature = sign
-            body.addView(sign, ui.lp(top = 36))
+            body.addView(sign, ui.lp(top = 28))
             if (!ui.fresh) sign.appear(true) else sign.postDelayed({ sign.appear() }, 500)
         }
         nav.select(TABS.indexOf(tab), true)

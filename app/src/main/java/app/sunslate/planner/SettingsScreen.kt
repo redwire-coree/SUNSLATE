@@ -59,13 +59,15 @@ internal fun MainActivity.settings() {
     fun daily(title: String, purpose: String, on: String, at: String, standard: Int) {
         val enabled = prefs.getBoolean(on, true)
         val minute = prefs.getInt(at, standard)
-        body.addView(ui.toggle(title, enabled).apply {
+        val card = ui.card().apply { setPadding(ui.dp(20), ui.dp(12), ui.dp(20), ui.dp(14)) }
+        card.addView(ui.toggle(title, enabled).apply {
             setOnCheckedChangeListener { _, checked -> change { putBoolean(on, checked) } }
-        }, ui.lp(top = 16))
-        body.addView(ui.text(purpose, Type.SUPPORT, R.color.muted))
-        if (enabled) body.addView(ui.button("At ${ui.clock(minute)} · change") {
+        })
+        card.addView(ui.text(purpose, Type.SUPPORT, R.color.muted))
+        if (enabled) card.addView(ui.button("At ${ui.clock(minute)} · change") {
             ui.pickTime(title, minute) { change { putInt(at, it) } }
-        }, ui.lp(top = 8))
+        }, ui.lp(top = 10))
+        body.addView(card, ui.lp(top = 12))
     }
     daily("Morning plan", "What today holds, including deadlines.", "morning", "morningAt", 8 * 60)
     daily("Evening check", "What is still open before the day ends.", "evening", "eveningAt", 21 * 60)
@@ -82,7 +84,9 @@ internal fun MainActivity.settings() {
     body.addView(ui.text("Reminders can arrive a few minutes late, especially with battery saving on.", Type.SUPPORT, R.color.muted), ui.lp(top = 8))
 
     body.addView(ui.section("Sound and touch"))
-    fun switch(label: String, key: String, on: Boolean) = body.addView(ui.toggle(label, on).apply {
+    val feel = ui.card().apply { setPadding(ui.dp(20), ui.dp(8), ui.dp(20), ui.dp(12)) }
+    body.addView(feel, ui.lp(top = 12))
+    fun switch(label: String, key: String, on: Boolean) = feel.addView(ui.toggle(label, on).apply {
         setOnCheckedChangeListener { _, checked ->
             prefs.edit().putBoolean(key, checked).apply(); Feedback.load(this@settings)
             if (checked && key == "sound") postDelayed({ Feedback.completed(this@settings) }, 300)

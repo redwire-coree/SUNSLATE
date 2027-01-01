@@ -13,7 +13,7 @@ import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
 internal fun MainActivity.tasks() {
-    header("Tasks", back = true)
+    header("Tasks", "${store.data.tasks.count { it.doneOn == null }} open · ${store.data.tasks.count { it.doneOn != null }} done", back = true)
     val search = ui.input("Search titles and notes", query)
     body.addView(search, ui.lp(top = 12))
     val list = ui.column()

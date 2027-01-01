@@ -49,27 +49,15 @@ internal fun MainActivity.habits() {
     week(today)
 }
 
-/** The only statistics kept: what got finished in the last seven days. */
+/** The only statistics kept: what got finished, tasks and habits, in the last seven days. */
 private fun MainActivity.week(today: LocalDate) {
-    val days = (6L downTo 0L).map { today.minusDays(it) }
-    val counts = days.map { d -> store.data.tasks.count { it.doneOn == d } }
+    val finished = store.data.tasks.mapNotNull { it.doneOn } + store.data.habits.flatMap { it.done }
+    val counts = Week.counts(finished, today)
     if (counts.sum() == 0) return
     body.addView(ui.section("This week"))
-    val max = maxOf(1, counts.max())
-    val chart = ui.card().apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.BOTTOM }
-    days.zip(counts).forEach { (d, n) ->
-        val column = ui.column().apply { gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL; contentDescription = "${ui.date(d)}: $n completed" }
-        column.addView(ui.text("$n", Type.LABEL).apply { gravity = Gravity.CENTER })
-        val height = ui.dp(8 + 90 * n / max)
-        val bar = View(this).apply { background = ui.shape(ui.color(if (n == 0) R.color.line else R.color.accent), 8) }
-        column.addView(bar, ui.lp(ui.dp(22), height, top = 4))
-        column.addView(ui.text(d.format(DateTimeFormatter.ofPattern("EEEEE")), Type.LABEL, R.color.muted), ui.lp(-2, -2, top = 6))
-        if (seen.add("bar$d") && Motion.on) {
-            bar.scaleY = 0f
-            bar.pivotY = height.toFloat()
-            bar.animate().scaleY(1f).setStartDelay(120 + days.indexOf(d) * 70L).setDuration(560).setInterpolator(Motion.spring).start()
-        }
-        chart.addView(column, ui.lp(0, -2, 1f))
-    }
-    show(chart, "chart", 4)
+    val names = (6L downTo 0L).map { today.minusDays(it).format(DateTimeFormatter.ofPattern("EEEEE")) }
+    show(ui.card().apply {
+        addView(ui.text("${counts.sum()} finished in the last 7 days", Type.SUPPORT, R.color.muted))
+        addView(WeekBars(this@week, counts, names).apply { contentDescription = "Finished each day: " + counts.joinToString() }, ui.lp(-1, ui.dp(124), top = 10))
+    }, "chart", 4)
 }

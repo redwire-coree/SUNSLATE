@@ -53,7 +53,7 @@ internal fun MainActivity.openFocus(t: Task) {
     val d = Dialog(this, R.style.App)
     var choice = 25 * 60_000L
     val page = ui.column().apply {
-        gravity = Gravity.CENTER_HORIZONTAL
+        gravity = Gravity.CENTER
         setPadding(ui.dp(28), ui.dp(48), ui.dp(28), ui.dp(32))
     }
     page.addView(LogoMark(this, looping = true), LinearLayout.LayoutParams(ui.dp(88), ui.dp(82)))

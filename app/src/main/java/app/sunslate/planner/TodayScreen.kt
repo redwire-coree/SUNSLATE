@@ -45,10 +45,10 @@ internal fun MainActivity.today() {
         val sky = SunSky(this, was / 100f, percent / 100f)
         val hero = FrameLayout(this).apply {
             contentDescription = "$done of $total done today"
-            minimumHeight = ui.dp(196)
+            minimumHeight = ui.dp(164)
             addView(sky, FrameLayout.LayoutParams(-1, -1))
             addView(ui.column().apply {
-                setPadding(ui.dp(24), ui.dp(22), ui.dp(130), ui.dp(48))
+                setPadding(ui.dp(22), ui.dp(16), ui.dp(130), ui.dp(34))
                 addView(counted("percent", percent, "%", Type.DISPLAY))
                 addView(ui.text(if (done == total) "All done" else "$done of $total done", Type.SECTION))
                 addView(ui.text(if (done == total) "Enjoy the rest of your day." else "${total - done} to go.", Type.SUPPORT, R.color.muted))
@@ -81,8 +81,8 @@ internal fun MainActivity.today() {
             val spent = focus.today()
             addView(ui.row().apply {
                 addView(words, ui.lp(0, -2, 1f))
-                // Fills with focused minutes, towards two hours a day.
-                addView(SunRing(context, (spent / 120f).coerceAtMost(1f), "${spent}m", true, ui.fresh).apply {
+                // Fills with focused minutes, towards two hours a day; left out until there are some.
+                if (spent > 0) addView(SunRing(context, (spent / 120f).coerceAtMost(1f), "${spent}m", true, ui.fresh).apply {
                     contentDescription = "$spent minutes focused today"
                 }, LinearLayout.LayoutParams(ui.dp(58), ui.dp(58)).apply { marginStart = ui.dp(10) })
             })
@@ -94,6 +94,10 @@ internal fun MainActivity.today() {
                 }, ui.lp(0, -2, 1f).apply { marginStart = ui.dp(8) })
             }, ui.lp(top = 10))
             setPadding(ui.dp(20), ui.dp(16), ui.dp(20), ui.dp(14))
+            isClickable = true
+            contentDescription = "Do this now: ${task.title}"
+            setOnClickListener { editTask(task) }
+            Motion.pressable(this, 0.98f)
         }, "next", 12)
     }
     Digest.next(s.tasks.filter { it.id != picked?.first?.id }, events, today, minute)?.takeIf { it.start - minute <= 120 }?.let {
@@ -109,30 +113,44 @@ internal fun MainActivity.today() {
         }, ui.lp(top = 10))
     }
 
-    // Events and tasks in one list, in the order the day happens.
-    if (todays.isNotEmpty() || events.isNotEmpty()) {
-        body.addView(ui.section("Today"))
+    // Events and tasks in one list, in the order the day happens. The task on the card above is not repeated.
+    val open = todays.filter { it.doneOn == null && it.id != picked?.first?.id }
+    val finishedToday = todays.filter { it.doneOn != null }
+    if (open.isNotEmpty() || events.isNotEmpty() || finishedToday.isNotEmpty()) {
+        body.addView(ui.section(if (picked != null && open.isNotEmpty()) "Then" else "Today"))
         val rows = events.map { e -> Triple(e.start, "e" + e.id) { eventRow(e, today) } } +
-            todays.filter { it.doneOn == null }.sortedByDescending { it.priority }.map { t -> Triple(t.start ?: 1440, "t" + t.id) { taskRow(t) } }
+            open.sortedByDescending { it.priority }.map { t -> Triple(t.start ?: 1440, "t" + t.id) { taskRow(t) } }
         rows.sortedBy { it.first }.take(40).forEach { show(it.third(), it.second) }
-        todays.filter { it.doneOn != null }.take(20).forEach { showTask(it) }
-        if (todays.any { it.doneOn == null }) body.addView(ui.text("Tip: swipe a task to the right to finish it.", Type.LABEL, R.color.muted), ui.lp(top = 10))
+        finishedToday.take(20).forEach { showTask(it) }
+        if (open.isNotEmpty()) body.addView(ui.text("Tip: swipe a task to the right to finish it.", Type.LABEL, R.color.muted), ui.lp(top = 10))
     }
     if (habits.isNotEmpty()) {
         body.addView(ui.section("Habits"))
         habits.forEach { h -> show(habitRow(h, "Streak ${Streaks.current(h, today)}", today), "h" + h.id) }
     }
     val finished = s.tasks.mapNotNull { it.doneOn } + s.habits.flatMap { it.done }
-    if (finished.isNotEmpty()) show(weekCard(finished, today), "week", 20)
+    if (finished.isNotEmpty()) show(streakStrip(finished, today), "week", 20)
     if (s.tasks.isNotEmpty()) body.addView(ui.tertiary("All tasks") { filter = TaskFilter.OPEN.ordinal; go("Tasks") }, ui.lp(top = 20))
 }
 
-/** The last seven days at a glance, and how many days in a row something got done. */
-private fun MainActivity.weekCard(finished: List<LocalDate>, today: LocalDate): View = ui.card().apply {
+/** One line of seven days, ticked where something got done. The full chart lives on Habits. */
+private fun MainActivity.streakStrip(finished: List<LocalDate>, today: LocalDate): View = ui.card().apply {
+    setPadding(ui.dp(18), ui.dp(14), ui.dp(18), ui.dp(14))
     val run = Week.run(finished, today)
     val counts = Week.counts(finished, today)
-    addView(ui.text(if (run > 1) "$run days in a row" else "Your week", Type.SECTION))
-    addView(ui.text(if (counts.last() == 0) "Finish one thing today to keep it going." else "${counts.sum()} finished in the last 7 days.", Type.SUPPORT, R.color.muted), ui.lp(top = 2))
-    val names = (6L downTo 0L).map { today.minusDays(it).dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()) }
-    addView(WeekBars(this@weekCard, counts, names).apply { contentDescription = "Finished each day: " + counts.joinToString() }, ui.lp(-1, ui.dp(96), top = 12))
+    addView(ui.text(if (run > 1) "$run days in a row" else if (run == 1) "Day one. Keep it going." else "Start a new run today", Type.STRONG))
+    val days = ui.row()
+    counts.forEachIndexed { i, n ->
+        val date = today.minusDays(6L - i)
+        days.addView(ui.text(if (n > 0) "✓" else date.dayOfWeek.getDisplayName(java.time.format.TextStyle.NARROW, java.util.Locale.getDefault()),
+            Type.LABEL, if (n > 0) R.color.on_accent else R.color.muted).apply {
+            gravity = Gravity.CENTER
+            background = ui.shape(ui.color(if (n > 0) R.color.accent else R.color.bg), 17, if (i == counts.lastIndex) ui.color(R.color.accent) else null)
+        }, ui.lp(0, ui.dp(34), 1f).apply { marginStart = ui.dp(3); marginEnd = ui.dp(3) })
+    }
+    addView(days, ui.lp(top = 10))
+    contentDescription = "Your week: " + counts.count { it > 0 } + " of 7 days with something done"
+    isClickable = true
+    setOnClickListener { go("Habits") }
+    Motion.pressable(this, 0.98f)
 }

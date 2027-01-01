@@ -80,8 +80,8 @@ class Signature(c: Context, line: String) : LinearLayout(c) {
     init {
         orientation = VERTICAL
         gravity = Gravity.CENTER_HORIZONTAL
-        addView(mark, LayoutParams(px(84f).toInt(), px(78f).toInt()))
-        addView(word, LayoutParams(px(150f).toInt(), px(34f).toInt()))
+        addView(mark, LayoutParams(px(52f).toInt(), px(48f).toInt()))
+        addView(word, LayoutParams(px(104f).toInt(), px(24f).toInt()))
         addView(android.widget.TextView(c).apply {
             text = line; Type.LABEL.apply(this); gravity = Gravity.CENTER; setTextColor(c.getColor(R.color.muted))
         }, LayoutParams(-1, -2).apply { topMargin = px(8f).toInt() })

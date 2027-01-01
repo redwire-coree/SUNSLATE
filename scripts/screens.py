@@ -145,19 +145,40 @@ tap("Close"); shot("05-today-focusing")
 tap("Open timer"); tap("I finished it"); time.sleep(2); shot("06-finished")
 for name in ("Plan", "Habits", "Today"):
     tap(name); shot("07-" + name)
-tap("Today"); tap("Your profile"); shot("10-profile")
-scroll_to("Long hair"); tap("Long hair"); tap("Violet background"); shot("11-profile-chosen")
-for n, look in enumerate(("Beard and glasses", "Headphones", "Afro", "Braids", "Turban", "Ponytail")):
-    scroll_to(look); adb("shell", "input", "swipe", "500", "700", "500", "1900"); time.sleep(1); shot(f"11b-look-{n}")
-scroll_to("Surprise me"); time.sleep(1); shot("11c-surprise")
-adb("shell", "input", "swipe", "500", "900", "500", "1900"); adb("shell", "input", "swipe", "500", "900", "500", "1900"); time.sleep(1)
+def optional(label, name=None):
+    found = tap(label, required=False)
+    if found and name:
+        shot(name)
+    return found
+
+
+# A habit, so the Habits screen has something on it.
+tap("Add"); time.sleep(1)
+if optional("Habit"):
+    optional("What do you want to repeat?"); type_text("Read 10 pages"); save()
+    optional("Habits", "07-habit-added"); optional("Today", "07-today-with-habit")
+if optional("Plan"):
+    optional("Month", "07-month"); optional("Week"); optional("Next week", "07-next-week"); optional("Back to today"); optional("Today")
+if optional("Settings", "14-settings"):
+    for n in (1, 2, 3):
+        adb("shell", "input", "swipe", "500", "1800", "500", "500"); time.sleep(1); shot(f"14-settings-{n}")
+    restart()
+for _ in range(4):
+    if find("All tasks"):
+        break
+    adb("shell", "input", "swipe", "500", "1700", "500", "600"); time.sleep(1)
+shot("15-today-bottom")
+optional("All tasks", "15-tasks")
+restart()
+tap("Your profile"); shot("10-profile")
+optional("Long hair", "11-profile-chosen")
+for chip in ("Face", "Hair", "Eyes", "Brows"):
+    optional(chip, "11b-studio-" + chip)
 tap("Your name"); type_text("Thor"); shot("11d-typing"); hide_keyboard()
-shot("12-greeting")
+optional("Done"); shot("12-greeting")
 setting("system", "font_scale", "1.3"); restart(); shot("12b-greeting-large-text")
 tap("Add"); time.sleep(1); type_text("8 Hours Study Focus In Focus Pill"); save(); shot("12c-long-task")
 setting("system", "font_scale", "1.0"); restart()
-tap("Your profile"); scroll_to("Use my photo"); time.sleep(2); shot("13-photo-picker")
-adb("shell", "input", "keyevent", "4"); time.sleep(2)
 check_crash()
 
 # The same screens with animation on, which is how a phone runs them.
