@@ -191,7 +191,7 @@ if optional("Settings"):
             break
         adb("shell", "input", "swipe", "500", "1700", "500", "900"); time.sleep(1)
 if optional("Home screen widget", "17-widget-ask"):
-    if optional("Add automatically") or optional("Add to home screen"):
+    if optional("ADD TO HOME SCREEN") or optional("Add to home screen") or optional("Add automatically"):
         adb("shell", "input", "keyevent", "3"); time.sleep(3); shot("18-widget")
 restart()
 check_crash()
