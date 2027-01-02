@@ -335,10 +335,14 @@ class MainActivity : Activity() {
     }
 
     /** Unfinished work from earlier days, shown the same way on Today and Plan. */
-    internal fun leftOver(late: List<Task>) {
+    internal fun leftOver(late: List<Task>, shownAbove: String? = null) {
         if (late.isEmpty()) return
-        body.addView(ui.section("Left over"))
-        showTasks(late, TaskFilter.LATE)
+        // A task already on the card above is not listed twice, but the button still moves it.
+        val rest = late.filter { it.id != shownAbove }
+        if (rest.isNotEmpty()) {
+            body.addView(ui.section("Left over"))
+            showTasks(rest, TaskFilter.LATE)
+        }
         body.addView(ui.button(if (late.size == 1) "Move it to today" else "Move all ${late.size} to today") {
             moveTo(late, LocalDate.now(), "Moved to today")
         }, ui.lp(top = 10))

@@ -104,7 +104,7 @@ internal fun MainActivity.today() {
         show(ui.item(it.title, "Next · ${Digest.wait(it.start - minute)} · ${ui.clock(it.start)}", highlight = true) { }, "soon", 10)
     }
 
-    leftOver(late)
+    leftOver(late, picked?.first?.id)
 
     // Events and tasks in one list, in the order the day happens. The task on the card above is not repeated.
     val open = todays.filter { it.doneOn == null && it.id != picked?.first?.id }
