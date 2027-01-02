@@ -45,13 +45,13 @@ internal fun MainActivity.label(sheet: LinearLayout, text: String) = sheet.addVi
  * One form for everything you add. The switch at the top chooses task, event or habit;
  * editing an existing item shows its form without the switch.
  */
-private fun MainActivity.editor(start: Int, t: Task?, e: Event?, h: Habit?, block: Boolean = false) {
+private fun MainActivity.editor(start: Int, t: Task?, e: Event?, h: Habit?, block: Boolean = false, prefill: String = "") {
     val adding = t == null && e == null && h == null
     val heading = if (adding) "Add" else if (t != null) "Edit task" else if (h != null) "Edit habit" else "Edit event"
     var first: EditText? = null
     val dialog = ui.sheet(heading) { sheet, d ->
         val form = ui.column()
-        var typed = t?.title ?: e?.title ?: h?.name ?: ""
+        var typed = t?.title ?: e?.title ?: h?.name ?: prefill
         var field: EditText? = null
         fun draw(kind: Int) {
             field?.let { typed = it.text.toString() }
@@ -83,6 +83,9 @@ private fun MainActivity.editor(start: Int, t: Task?, e: Event?, h: Habit?, bloc
 }
 
 internal fun MainActivity.addNew() = editor(if (tab == "Habits") 2 else 0, null, null, null)
+/** A new task starting with text from elsewhere, cut to one tidy line. */
+internal fun MainActivity.addTask(text: String) =
+    editor(0, null, null, null, prefill = text.lineSequence().firstOrNull().orEmpty().take(200))
 internal fun MainActivity.editTask(t: Task?) = editor(0, t, null, null)
 internal fun MainActivity.editEvent(e: Event?, block: Boolean) = editor(1, null, e, null, block)
 internal fun MainActivity.editHabit(h: Habit?) = editor(2, null, null, h)
@@ -116,6 +119,7 @@ private fun MainActivity.taskForm(form: LinearLayout, d: Dialog, name: EditText,
                 understood.text = if (parts.isEmpty()) "Try typing: Call mom tomorrow 5pm" else "✓ Will set: " + parts.joinToString(" · ")
             }
         })
+        if (name.text.isNotEmpty()) name.setText(name.text)
     }
     if (t != null && t.doneOn == null && Rules.canComplete(t, today))
         form.addView(ui.button("Start focus") { d.dismiss(); openFocus(t) }, ui.lp(top = 10))

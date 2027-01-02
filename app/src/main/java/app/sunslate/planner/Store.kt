@@ -65,6 +65,7 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
             try {
                 val snap = load()
                 runCatching { Reminders.sync(app, snap) } // a reminder problem must not hide saved changes
+                runCatching { TodayWidget.refresh(app, snap) }
                 main.post {
                     val changed = !loaded || snap != data
                     data = snap; loaded = true

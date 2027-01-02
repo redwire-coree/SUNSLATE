@@ -1,0 +1,5 @@
+<resources>
+    <string name="widget_about">Today\'s tasks and habits, ready to tick off.</string>
+    <string name="new_task">New task</string>
+    <string name="new_habit">New habit</string>
+</resources>

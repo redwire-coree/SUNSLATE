@@ -181,6 +181,16 @@ tap("Add"); time.sleep(1); type_text("8 Hours Study Focus In Focus Pill"); save(
 setting("system", "font_scale", "1.0"); restart()
 check_crash()
 
+# Text shared from another app, and the home screen widget.
+adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", "android.intent.action.SEND",
+    "-t", "text/plain", "--es", "android.intent.extra.TEXT", "'Pay rent tomorrow 5pm'")
+time.sleep(2); shot("16-shared"); save(); restart()
+if optional("Settings") and optional("Home screen widget", "17-widget-ask"):
+    if optional("Add automatically") or optional("Add to home screen"):
+        adb("shell", "input", "keyevent", "3"); time.sleep(3); shot("18-widget")
+restart()
+check_crash()
+
 # The same screens with animation on, which is how a phone runs them.
 for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
     setting("global", key, "1")

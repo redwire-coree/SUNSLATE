@@ -1,0 +1,8 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="task" android:enabled="true" android:icon="@drawable/ic_shortcut_add" android:shortcutShortLabel="@string/new_task">
+        <intent android:action="app.sunslate.planner.ADD" android:targetPackage="app.sunslate.planner" android:targetClass="app.sunslate.planner.MainActivity" />
+    </shortcut>
+    <shortcut android:shortcutId="habit" android:enabled="true" android:icon="@drawable/ic_shortcut_add" android:shortcutShortLabel="@string/new_habit">
+        <intent android:action="app.sunslate.planner.ADD_HABIT" android:targetPackage="app.sunslate.planner" android:targetClass="app.sunslate.planner.MainActivity" />
+    </shortcut>
+</shortcuts>

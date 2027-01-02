@@ -27,6 +27,10 @@ class MainActivity : Activity() {
     internal lateinit var content: FrameLayout
     internal lateinit var body: LinearLayout
     internal lateinit var scroll: ScrollView
+    companion object {
+        const val ADD = "app.sunslate.planner.ADD"
+        const val ADD_HABIT = "app.sunslate.planner.ADD_HABIT"
+    }
     internal lateinit var nav: GooNav
     internal lateinit var add: View
     internal var onboarding: Onboarding? = null
@@ -113,12 +117,29 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(root)
+        if (state == null) root.post { arrive(intent) }
         if (!prefs.getBoolean("onboarded", false)) showOnboarding()
         if (state == null && Motion.on) {
             val intro = Intro(this)
             root.addView(intro)
             if (Build.VERSION.SDK_INT >= 31) splashScreen.setOnExitAnimationListener { splash -> splash.remove(); intro.start() }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        arrive(intent)
+    }
+
+    /** A launcher shortcut, the widget's + or text shared from another app opens the add sheet. Nothing is saved until Save. */
+    private fun arrive(i: Intent) {
+        if (!prefs.getBoolean("onboarded", false) || i.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val shared = if (i.action == Intent.ACTION_SEND) i.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()?.trim() else null
+        if (i.action != ADD && i.action != ADD_HABIT && shared.isNullOrEmpty()) return
+        ui.dismissAll()
+        if (tab != "Today") go("Today")
+        if (i.action == ADD_HABIT) editHabit(null) else addTask(shared.orEmpty())
     }
 
     /** The logo lives at the top of every screen; tap it to see the sun rise again. */

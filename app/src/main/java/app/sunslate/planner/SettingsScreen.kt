@@ -50,6 +50,11 @@ internal fun MainActivity.settings() {
         })
     }
     body.addView(ui.section("Extras"))
+    val widgets = getSystemService(android.appwidget.AppWidgetManager::class.java)
+    if (widgets?.isRequestPinAppWidgetSupported == true)
+        body.addView(ui.item("Home screen widget", "See today and tick things off without opening the app") {
+            widgets.requestPinAppWidget(android.content.ComponentName(this, TodayWidget::class.java), null, null)
+        })
     body.addView(ui.item("Notes", "Quick things to remember") { go("Notes") })
     body.addView(ui.section("Notifications"))
     val manager = getSystemService(NotificationManager::class.java)
