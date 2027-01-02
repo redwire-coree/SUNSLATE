@@ -15,6 +15,7 @@ class GlanceTest {
         val view = Glance.today(listOf(task("anytime"), task("nine", start = 540), task("old", day = today.minusDays(1)),
             task("done", doneOn = today), task("later", day = today.plusDays(1))), listOf(habit), today)
         assertEquals(listOf("old", "nine", "anytime", "h"), view.rows.map { it.id })
+        assertEquals(1, view.rows.first().daysLate)
         assertEquals(1, view.done)
         assertEquals(5, view.total)
     }

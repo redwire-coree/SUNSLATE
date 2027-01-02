@@ -1,54 +1,51 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/widget"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical"
-    android:background="@drawable/widget_bg" android:paddingStart="14dp" android:paddingEnd="14dp" android:paddingTop="10dp" android:paddingBottom="8dp">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="40dp" android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:layout_width="26dp" android:layout_height="26dp" android:src="@drawable/ic_symbol" android:importantForAccessibility="no" />
-        <TextView android:id="@+id/progress" android:text="2 of 5 done" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:layout_marginStart="10dp" android:textColor="@color/ink" android:textSize="16sp" android:fontFamily="@font/display_bold" />
-        <ImageView android:id="@+id/plus" android:layout_width="36dp" android:layout_height="36dp" android:scaleType="center"
+    android:background="@drawable/widget_bg" android:padding="12dp">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:gravity="center_vertical" android:orientation="horizontal">
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
+            android:gravity="center_vertical" android:orientation="horizontal">
+            <ImageView android:layout_width="36dp" android:layout_height="36dp" android:src="@drawable/ic_symbol" android:importantForAccessibility="no" />
+            <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="8dp" android:orientation="vertical">
+                <TextView android:text="Saturday, 2 Jan" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1"
+                    android:textColor="@color/muted" android:textSize="11sp" />
+                <TextView android:text="1 of 3 done" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1"
+                    android:textColor="@color/ink" android:textSize="18sp" android:fontFamily="@font/display_bold" />
+            </LinearLayout>
+        </LinearLayout>
+        <ImageView android:layout_width="40dp" android:layout_height="40dp" android:scaleType="center"
             android:background="@drawable/widget_plus_bg" android:src="@drawable/ic_plus" android:tint="@color/on_accent" android:contentDescription="Add a task" />
     </LinearLayout>
-    <ProgressBar android:id="@+id/bar" style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent"
-        android:layout_height="6dp" android:layout_marginTop="4dp" android:layout_marginBottom="4dp" android:max="5" android:progress="2" android:progressDrawable="@drawable/widget_bar" />
-    <LinearLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:orientation="vertical">
-    <LinearLayout android:id="@+id/row1" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:id="@+id/tick1" android:layout_width="36dp" android:layout_height="match_parent"
-            android:scaleType="center" android:src="@drawable/widget_tick" />
-        <TextView android:id="@+id/title1" android:text="Plan the week" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:ellipsize="end" android:maxLines="1" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
-        <TextView android:id="@+id/note1" android:text="9:00 AM" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" android:textColor="@color/muted" android:textSize="12sp" />
+    <ProgressBar style="?android:attr/progressBarStyleHorizontal" android:layout_width="match_parent"
+        android:layout_height="8dp" android:layout_marginTop="8dp" android:layout_marginBottom="10dp" android:max="3" android:progress="1" android:progressDrawable="@drawable/widget_bar" />
+    <FrameLayout android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1">
+        <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+        android:background="@drawable/widget_row_bg" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingEnd="12dp">
+        <ImageView android:layout_width="48dp" android:layout_height="48dp" android:scaleType="center"
+            android:src="@drawable/widget_tick" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"
+            android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:text="Plan the week" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
+                android:maxLines="2" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
+            <TextView android:text="9:00 AM" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1"
+                android:textColor="@color/muted" android:textSize="11sp" />
+        </LinearLayout>
     </LinearLayout>
-    <LinearLayout android:id="@+id/row2" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:id="@+id/tick2" android:layout_width="36dp" android:layout_height="match_parent"
-            android:scaleType="center" android:src="@drawable/widget_tick" />
-        <TextView android:id="@+id/title2" android:text="Call mom" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:ellipsize="end" android:maxLines="1" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
-        <TextView android:id="@+id/note2" android:text="5:00 PM" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" android:textColor="@color/muted" android:textSize="12sp" />
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+        android:background="@drawable/widget_row_bg" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingEnd="12dp" android:layout_marginTop="6dp">
+        <ImageView android:layout_width="48dp" android:layout_height="48dp" android:scaleType="center"
+            android:src="@drawable/widget_tick" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"
+            android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:text="Call mom" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
+                android:maxLines="2" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
+            <TextView android:text="5:00 PM" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1"
+                android:textColor="@color/muted" android:textSize="11sp" />
+        </LinearLayout>
     </LinearLayout>
-    <LinearLayout android:id="@+id/row3" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:id="@+id/tick3" android:layout_width="36dp" android:layout_height="match_parent"
-            android:scaleType="center" android:src="@drawable/widget_tick" />
-        <TextView android:id="@+id/title3" android:text="Read 10 pages" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:ellipsize="end" android:maxLines="1" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
-        <TextView android:id="@+id/note3" android:text="Habit" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" android:textColor="@color/muted" android:textSize="12sp" />
     </LinearLayout>
-    <LinearLayout android:id="@+id/row4" android:visibility="invisible" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center_vertical" android:orientation="horizontal">
-        <ImageView android:id="@+id/tick4" android:layout_width="36dp" android:layout_height="match_parent"
-            android:scaleType="center" android:src="@drawable/widget_tick" />
-        <TextView android:id="@+id/title4" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1"
-            android:ellipsize="end" android:maxLines="1" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
-        <TextView android:id="@+id/note4" android:layout_width="wrap_content" android:layout_height="wrap_content"
-            android:layout_marginStart="8dp" android:textColor="@color/muted" android:textSize="12sp" />
-    </LinearLayout>
-    <TextView android:id="@+id/rest" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center"
-        android:textColor="@color/muted" android:textSize="14sp" android:visibility="gone" />
-    </LinearLayout>
+    </FrameLayout>
 </LinearLayout>

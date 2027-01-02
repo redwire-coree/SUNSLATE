@@ -78,6 +78,9 @@ class Store private constructor(private val app: Context) : SQLiteOpenHelper(app
         }
     }
 
+    /** Reads on the database thread and waits. Never call it from that thread or the main one. */
+    fun snapshot(): Snapshot = io.submit(java.util.concurrent.Callable { load() }).get()
+
     private fun <T> rows(sql: String, map: (Cursor) -> T): List<T> =
         readableDatabase.rawQuery(sql, null).use { c -> buildList { while (c.moveToNext()) add(map(c)) } }
 

@@ -181,6 +181,11 @@ tap("Add"); time.sleep(1); type_text("8 Hours Study Focus In Focus Pill"); save(
 setting("system", "font_scale", "1.0"); restart()
 check_crash()
 
+adb("shell", "wm", "density", "480"); setting("system", "font_scale", "1.15"); restart()
+if optional("Plan", "21-plan-narrow"):
+    optional("Month", "22-month-narrow")
+adb("shell", "wm", "density", "reset"); setting("system", "font_scale", "1.0"); restart()
+
 # Text shared from another app, and the home screen widget.
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", "android.intent.action.SEND",
     "-t", "text/plain", "--es", "android.intent.extra.TEXT", "'Pay rent tomorrow 5pm'")
@@ -193,6 +198,10 @@ if optional("Settings"):
 if optional("Home screen widget", "17-widget-ask"):
     if optional("ADD TO HOME SCREEN") or optional("Add to home screen") or optional("Add automatically"):
         adb("shell", "input", "keyevent", "3"); time.sleep(3); shot("18-widget")
+        if optional("Finish 8 Hours Study Focus In Focus Pill"):
+            time.sleep(3); shot("19-widget-ticked")
+            if optional("Undo"):
+                time.sleep(3); shot("20-widget-undone")
 restart()
 check_crash()
 

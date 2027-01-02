@@ -11,7 +11,13 @@ import java.time.format.DateTimeFormatter
 internal fun MainActivity.plan() {
     val today = LocalDate.now()
     val head = ui.row()
-    head.addView(ui.title(day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "MMMM" else "MMM yyyy"))), ui.lp(0, -2, 1f))
+    val title = ui.title(day.format(DateTimeFormatter.ofPattern(if (day.year == today.year) "MMM" else "MMM yy"))).apply {
+        maxLines = 1
+        gravity = android.view.Gravity.CENTER_VERTICAL
+        contentDescription = day.format(DateTimeFormatter.ofPattern("MMMM yyyy"))
+        setAutoSizeTextTypeUniformWithConfiguration(14, 28, 1, android.util.TypedValue.COMPLEX_UNIT_SP)
+    }
+    head.addView(title, ui.lp(0, ui.dp(52), 1f).apply { marginEnd = ui.dp(6) })
     run {
         val unit = if (month) "month" else "week"
         head.addView(ui.icon(R.drawable.ic_back, "Previous $unit") { pick(if (month) day.minusMonths(1) else day.minusWeeks(1)) })

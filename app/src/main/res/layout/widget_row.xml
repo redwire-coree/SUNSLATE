@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="wrap_content" android:minHeight="52dp"
+        android:background="@drawable/widget_row_bg" android:gravity="center_vertical" android:orientation="horizontal"
+        android:paddingEnd="12dp">
+        <ImageView android:id="@+id/tick" android:layout_width="48dp" android:layout_height="48dp" android:scaleType="center"
+            android:src="@drawable/widget_tick" />
+        <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical"
+            android:paddingTop="7dp" android:paddingBottom="7dp">
+            <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:ellipsize="end"
+                android:maxLines="2" android:textColor="@color/ink" android:textSize="14sp" android:fontFamily="@font/ui_medium" />
+            <TextView android:id="@+id/note" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1"
+                android:textColor="@color/muted" android:textSize="11sp" />
+        </LinearLayout>
+    </LinearLayout>
