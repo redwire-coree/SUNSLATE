@@ -13,6 +13,9 @@ object Rules {
     fun label(t: Task, today: LocalDate): String? =
         if (overdue(t, today)) "Overdue" else if (reschedule(t, today)) "Reschedule" else null
 
+    /** Replans a task for [date]. A deadline that would already be missed by then moves with it. */
+    fun moved(t: Task, date: LocalDate) = t.copy(day = date, due = t.due?.let { if (it.isBefore(date)) date else it })
+
     /** Work planned for a later day cannot be ticked off before that day arrives. */
     fun canComplete(t: Task, today: LocalDate) = t.day?.isAfter(today) != true
 

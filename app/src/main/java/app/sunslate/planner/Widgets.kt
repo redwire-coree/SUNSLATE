@@ -122,9 +122,9 @@ class WeekStrip(c: Context, days: List<LocalDate>, chosen: Int, from: Int, priva
     }
 }
 
-/** Drag a row to the right to finish it. A tap still opens it, and the check circle still works. */
+/** Drag a row right to finish it, or left (where offered) to leave it for tomorrow. A tap still opens it, and the check circle still works. */
 object Swipe {
-    fun toFinish(row: View, finish: () -> Unit) {
+    fun on(row: View, later: (() -> Unit)?, finish: () -> Unit) {
         val slop = ViewConfiguration.get(row.context).scaledTouchSlop
         var x = 0f
         var y = 0f
@@ -134,22 +134,24 @@ object Swipe {
             when (e.actionMasked) {
                 MotionEvent.ACTION_DOWN -> { x = e.rawX; y = e.rawY; dragging = false; false }
                 MotionEvent.ACTION_MOVE -> {
-                    if (!dragging && dx > slop && dx > abs(e.rawY - y) * 1.5f) {
+                    val reach = if (later != null) abs(dx) else dx
+                    if (!dragging && reach > slop && reach > abs(e.rawY - y) * 1.5f) {
                         dragging = true
                         v.parent.requestDisallowInterceptTouchEvent(true)
                         val cancel = MotionEvent.obtain(e).apply { action = MotionEvent.ACTION_CANCEL }
                         v.onTouchEvent(cancel)
                         cancel.recycle()
                     }
-                    if (dragging) { v.translationX = dx.coerceAtLeast(0f); v.alpha = 1f - (v.translationX / v.width) * 0.6f }
+                    if (dragging) { v.translationX = if (later != null) dx else dx.coerceAtLeast(0f); v.alpha = 1f - (abs(v.translationX) / v.width).coerceAtMost(1f) * 0.6f }
                     dragging
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (!dragging) false else {
                         dragging = false
-                        if (e.actionMasked == MotionEvent.ACTION_UP && v.translationX > v.width * 0.35f) {
+                        val far = e.actionMasked == MotionEvent.ACTION_UP && abs(v.translationX) > v.width * 0.35f
+                        if (far) {
                             Feedback.tap(v)
-                            finish()
+                            if (v.translationX > 0) finish() else later?.invoke()
                         }
                         v.animate().translationX(0f).alpha(1f).setDuration(Motion.EMPHASIS).setInterpolator(Motion.spring).start()
                         true

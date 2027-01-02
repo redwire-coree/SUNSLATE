@@ -186,6 +186,20 @@ if optional("Plan", "21-plan-narrow"):
     optional("Month", "22-month-narrow")
 adb("shell", "wm", "density", "reset"); setting("system", "font_scale", "1.0"); restart()
 
+# Tomorrow arrives: unfinished work is left over on Today and Plan, and one tap moves it.
+adb("root", check=False); time.sleep(4)
+setting("global", "auto_time", "0")
+later = time.strftime("%m%d%H%M%Y", time.gmtime(int(adb("shell", "date", "+%s").decode()) + 86400))
+adb("shell", "date", "-u", later, check=False); restart()
+shot("23-late-today")
+if optional("Plan", "24-late-plan"):
+    for _ in range(2):
+        if optional("Move it to today", "25-moved") or find("Undo"):
+            break
+        adb("shell", "input", "swipe", "500", "1700", "500", "900"); time.sleep(1)
+setting("global", "auto_time", "1"); time.sleep(5); restart()
+check_crash()
+
 # Text shared from another app, and the home screen widget.
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", "android.intent.action.SEND",
     "-t", "text/plain", "--es", "android.intent.extra.TEXT", "'Pay rent tomorrow 5pm'")

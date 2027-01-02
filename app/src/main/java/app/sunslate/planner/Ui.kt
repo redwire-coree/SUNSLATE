@@ -131,7 +131,7 @@ class Ui(val c: Context) {
 
     /** A card row: optional check circle, title, detail line. */
     fun item(title: String, detail: String, checked: Boolean? = null, onCheck: () -> Unit = {},
-             highlight: Boolean = false, animateCheck: Boolean = false, locked: Boolean = false, onClick: () -> Unit) = row().apply {
+             highlight: Boolean = false, animateCheck: Boolean = false, locked: Boolean = false, onLater: (() -> Unit)? = null, onClick: () -> Unit) = row().apply {
         background = ripple(shape(color(R.color.card), 24, color(if (highlight) R.color.accent else R.color.line)))
         setPadding(dp(10), dp(15), dp(18), dp(15))
         minimumHeight = dp(76)
@@ -149,7 +149,7 @@ class Ui(val c: Context) {
         isClickable = true; isFocusable = true
         setOnClickListener { onClick() }
         Motion.pressable(this, 0.975f)
-        if (checked == false && !locked) Swipe.toFinish(this) { Burst.from(this); onCheck() }
+        if (checked == false && !locked) Swipe.on(this, onLater) { Burst.from(this); onCheck() }
         layoutParams = lp(top = 12)
     }
 

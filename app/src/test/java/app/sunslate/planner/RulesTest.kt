@@ -16,6 +16,13 @@ class RulesTest {
         assertNull(Rules.label(task(due = today, day = today), today))
         assertNull(Rules.label(task(due = today.minusDays(1), done = today), today))
     }
+    @Test fun movingClearsLatenessAndKeepsLaterDeadlines() {
+        val late = Rules.moved(task(due = today.minusDays(2), day = today.minusDays(3)), today)
+        assertFalse(Rules.needsAttention(late, today))
+        assertEquals(today, late.due)
+        assertEquals(today.plusDays(5), Rules.moved(task(due = today.plusDays(5)), today).due)
+        assertNull(Rules.moved(task(), today).due)
+    }
     @Test fun filtersUseTheSameDefinitions() {
         val missed = task(day = today.minusDays(1))
         assertTrue(TaskFilter.LATE.matches(missed, today))

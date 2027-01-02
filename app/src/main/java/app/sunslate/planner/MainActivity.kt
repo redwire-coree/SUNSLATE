@@ -306,7 +306,10 @@ class MainActivity : Activity() {
             }
         }
         return ui.item(t.title, detail, t.doneOn != null, check, label != null || clash, justChecked == t.id,
-            locked = past || future) { editTask(t) }
+            locked = past || future,
+            onLater = if (t.doneOn == null && !past && !future) {
+                { moveTo(listOf(t), today.plusDays(1), "Moved to tomorrow") }
+            } else null) { editTask(t) }
     }
 
     internal fun eventRow(e: Event, d: LocalDate): View {
@@ -323,6 +326,22 @@ class MainActivity : Activity() {
         if (list.size > limit) body.addView(ui.button("See all ${list.size}") {
             this.filter = filter.ordinal; query = ""; go("Tasks")
         }, ui.lp(top = 8))
+    }
+
+    /** Replans tasks, with one tap to put every one of them back exactly as it was. */
+    internal fun moveTo(list: List<Task>, date: LocalDate, message: String) {
+        store.saveAll(list.map { Rules.moved(it, date) })
+        notice(message, "Undo") { store.saveAll(list) }
+    }
+
+    /** Unfinished work from earlier days, shown the same way on Today and Plan. */
+    internal fun leftOver(late: List<Task>) {
+        if (late.isEmpty()) return
+        body.addView(ui.section("Left over"))
+        showTasks(late, TaskFilter.LATE)
+        body.addView(ui.button(if (late.size == 1) "Move it to today" else "Move all ${late.size} to today") {
+            moveTo(late, LocalDate.now(), "Moved to today")
+        }, ui.lp(top = 10))
     }
 
     private fun toggle(t: Task) {

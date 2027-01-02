@@ -104,14 +104,7 @@ internal fun MainActivity.today() {
         show(ui.item(it.title, "Next · ${Digest.wait(it.start - minute)} · ${ui.clock(it.start)}", highlight = true) { }, "soon", 10)
     }
 
-    if (late.isNotEmpty()) {
-        body.addView(ui.section("Left over"))
-        showTasks(late, TaskFilter.LATE)
-        body.addView(ui.button("Move all to today") {
-            store.saveAll(late.map { it.copy(day = today) })
-            notice("Moved to today.")
-        }, ui.lp(top = 10))
-    }
+    leftOver(late)
 
     // Events and tasks in one list, in the order the day happens. The task on the card above is not repeated.
     val open = todays.filter { it.doneOn == null && it.id != picked?.first?.id }
@@ -122,7 +115,7 @@ internal fun MainActivity.today() {
             open.sortedByDescending { it.priority }.map { t -> Triple(t.start ?: 1440, "t" + t.id) { taskRow(t) } }
         rows.sortedBy { it.first }.take(40).forEach { show(it.third(), it.second) }
         finishedToday.take(20).forEach { showTask(it) }
-        if (open.isNotEmpty()) body.addView(ui.text("Tip: swipe a task to the right to finish it.", Type.LABEL, R.color.muted), ui.lp(top = 10))
+        if (open.isNotEmpty()) body.addView(ui.text("Swipe a task right to finish it, left for tomorrow.", Type.LABEL, R.color.muted), ui.lp(top = 10))
     }
     if (habits.isNotEmpty()) {
         body.addView(ui.section("Habits"))

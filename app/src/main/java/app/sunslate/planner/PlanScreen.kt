@@ -28,13 +28,15 @@ internal fun MainActivity.plan() {
     if (month) monthGrid() else weekStrip()
 
     val past = day.isBefore(today)
+    val late = if (day == today) store.data.tasks.filter { Rules.needsAttention(it, today) }.sortedBy { it.due ?: it.day } else emptyList()
+    leftOver(late)
     body.addView(ui.section(if (day == today) "Today" else if (day == today.plusDays(1)) "Tomorrow" else ui.date(day)))
     val events = store.data.events.filter { it.occursOn(day) }
-    val tasks = store.data.tasks.filter { Rules.onDate(it, day) }
+    val tasks = store.data.tasks.filter { Rules.onDate(it, day) && it !in late }
     val rows = events.map { e -> Triple(e.start, "e" + e.id) { eventRow(e, day) } } +
         tasks.map { t -> Triple(if (t.day == day) t.start ?: 1440 else 1441, "t" + t.id) { taskRow(t, day) } }
     rows.sortedBy { it.first }.take(60).forEach { show(it.third(), "$day" + it.second) }
-    if (rows.isEmpty()) show(
+    if (rows.isEmpty() && late.isEmpty()) show(
         if (past) ui.empty("Nothing here", "This day has passed.", R.drawable.art_free)
         else ui.empty("A free day", "Nothing is planned.", R.drawable.art_free, "Add a task") { editTask(null) }, "free$day")
     if (past) return
