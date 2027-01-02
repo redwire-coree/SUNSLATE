@@ -57,7 +57,7 @@ class TodayWidget : AppWidgetProvider() {
             v.setProgressBar(R.id.bar, glance.total.coerceAtLeast(1), glance.done, false)
             ROWS.indices.forEach { n ->
                 val row = glance.rows.getOrNull(n)
-                v.setViewVisibility(ROWS[n], if (row == null) View.GONE else View.VISIBLE)
+                v.setViewVisibility(ROWS[n], when { row != null -> View.VISIBLE; glance.rows.isEmpty() -> View.GONE; else -> View.INVISIBLE })
                 if (row == null) return@forEach
                 v.setTextViewText(TITLES[n], row.title)
                 val note = when { row.late -> "Late"; row.minute != null -> Planner.clock(row.minute, h24); row.habit -> "Habit"; else -> "" }
