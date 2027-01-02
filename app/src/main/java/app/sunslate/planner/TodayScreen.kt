@@ -45,13 +45,13 @@ internal fun MainActivity.today() {
         val sky = SunSky(this, was / 100f, percent / 100f)
         val hero = FrameLayout(this).apply {
             contentDescription = "$done of $total done today"
-            minimumHeight = ui.dp(164)
+            minimumHeight = ui.dp(196)
             addView(sky, FrameLayout.LayoutParams(-1, -1))
             addView(ui.column().apply {
-                setPadding(ui.dp(22), ui.dp(16), ui.dp(130), ui.dp(34))
+                setPadding(ui.dp(24), ui.dp(22), ui.dp(130), ui.dp(48))
                 addView(counted("percent", percent, "%", Type.DISPLAY))
                 addView(ui.text(if (done == total) "All done" else "$done of $total done", Type.SECTION))
-                addView(ui.text(if (done == total) "Enjoy the rest of your day." else "${total - done} to go.", Type.SUPPORT, R.color.muted))
+                addView(ui.text(if (done == total) { if (late.isEmpty()) "Enjoy the rest of your day." else "${late.size} left over below." } else "${total - done} to go.", Type.SUPPORT, R.color.muted))
             })
             isClickable = true
             setOnClickListener { sky.splash() }

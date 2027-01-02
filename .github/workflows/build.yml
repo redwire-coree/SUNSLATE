@@ -56,7 +56,7 @@ jobs:
         if: always()
         run: |
           zip -qr screens.zip screens
-          gh release view ui-check >/dev/null 2>&1 || gh release create ui-check --prerelease --title "Emulator screenshots" --notes "Left over tasks on Plan, move with Undo, swipe left for tomorrow." --target "$GITHUB_SHA"
+          gh release view ui-check >/dev/null 2>&1 || gh release create ui-check --prerelease --title "Emulator screenshots" --notes "The roomier sun card is back." --target "$GITHUB_SHA"
           gh release upload ui-check screens.zip --clobber
         env: { GH_TOKEN: "${{ github.token }}" }
 
@@ -66,5 +66,5 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with: { name: Sunslate-apk }
-      - run: gh release create "v0.20.0-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.20.0 (test build ${{ github.run_number }})" --notes "Left over tasks on Plan, move with Undo, swipe left for tomorrow." --target "$GITHUB_SHA"
+      - run: gh release create "v0.20.1-build${{ github.run_number }}" Sunslate.apk -R "$GITHUB_REPOSITORY" --title "Sunslate 0.20.1 (test build ${{ github.run_number }})" --notes "The roomier sun card is back." --target "$GITHUB_SHA"
         env: { GH_TOKEN: "${{ github.token }}" }
