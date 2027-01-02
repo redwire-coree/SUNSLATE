@@ -185,7 +185,12 @@ check_crash()
 adb("shell", "am", "start", "-W", "-n", f"{PKG}/.MainActivity", "-a", "android.intent.action.SEND",
     "-t", "text/plain", "--es", "android.intent.extra.TEXT", "'Pay rent tomorrow 5pm'")
 time.sleep(2); shot("16-shared"); save(); restart()
-if optional("Settings") and optional("Home screen widget", "17-widget-ask"):
+if optional("Settings"):
+    for _ in range(5):
+        if find("Home screen widget"):
+            break
+        adb("shell", "input", "swipe", "500", "1700", "500", "900"); time.sleep(1)
+if optional("Home screen widget", "17-widget-ask"):
     if optional("Add automatically") or optional("Add to home screen"):
         adb("shell", "input", "keyevent", "3"); time.sleep(3); shot("18-widget")
 restart()
